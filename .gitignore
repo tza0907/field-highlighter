@@ -1,0 +1,19 @@
+# 依赖（本项目纯前端、无 npm 依赖，保留以防扩展）
+node_modules/
+
+# 系统 / 编辑器
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# 本地打包产物（如需分发，建议走 Release 而非提交到仓库）
+*.zip
+
+# 备份 / 导出的配置（含用户词库，不应入库）
+*.backup.json
+backup-*.json
+
+# 日志
+*.log

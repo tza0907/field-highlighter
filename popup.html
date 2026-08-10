@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="popup.css" />
+    <title>字段标红助手</title>
+  </head>
+  <body>
+    <div class="app">
+      <header class="head">
+        <span class="dot"></span>
+        <h1>字段标红助手</h1>
+        <label class="switch" title="标红总开关（快捷键 Ctrl+Shift+H）">
+          <input type="checkbox" id="masterSwitch" />
+          <span>启用</span>
+        </label>
+      </header>
+
+      <!-- 队列定义区：类型 + 关键词 -->
+      <div class="queuetools">
+        <label class="lbl">字段队列（类型 + 关键词，逐条添加）</label>
+        <select id="siteFilter" class="sitefilter" title="按站点筛选显示">
+          <option value="all">显示：全部站点</option>
+          <option value="current">显示：仅当前站点</option>
+        </select>
+      </div>
+      <div class="addrow">
+        <input id="typeInput" type="text" placeholder="类型，如：外派类" />
+        <input id="kwInput" type="text" placeholder="关键词，如：驻外" />
+        <button id="addBtn" class="btn primary small">添加</button>
+      </div>
+      <label class="siteonly">
+        <input type="checkbox" id="siteOnly" /> 仅当前站点生效
+      </label>
+      <div id="queueList" class="queuelist"></div>
+
+      <div class="two-col">
+        <fieldset class="modes">
+          <legend>匹配范围</legend>
+          <label><input type="radio" name="mode" value="both" checked /> 字段 + 文本</label>
+          <label><input type="radio" name="mode" value="field" /> 仅表单字段</label>
+          <label><input type="radio" name="mode" value="text" /> 仅文本</label>
+        </fieldset>
+        <fieldset class="modes">
+          <legend>匹配方式</legend>
+          <label><input type="radio" name="matchMode" value="fuzzy" checked /> 模糊（包含）</label>
+          <label><input type="radio" name="matchMode" value="word" /> 整词</label>
+          <label><input type="radio" name="matchMode" value="regex" /> 正则</label>
+        </fieldset>
+      </div>
+
+      <div class="row">
+        <button id="scan" class="btn ghost">扫描字段</button>
+        <button id="apply" class="btn primary">标红</button>
+        <button id="clear" class="btn ghost">清除</button>
+      </div>
+
+      <!-- 本页匹配到的字段 -->
+      <div id="fieldBox" class="fieldbox">
+        <div class="fieldtitle">本页匹配字段</div>
+        <div id="fieldList" class="fieldlist"></div>
+      </div>
+
+      <div class="row">
+        <button id="download" class="btn ghost">下载模板</button>
+        <button id="import" class="btn ghost">导入表格</button>
+      </div>
+      <input type="file" id="file" accept=".csv,text/csv" hidden />
+      <div class="row">
+        <input id="backupPwd" type="password" class="pwdinput" placeholder="备份密码（可选）" />
+        <button id="backup" class="btn ghost">备份配置</button>
+        <button id="restore" class="btn ghost">恢复配置</button>
+      </div>
+      <input type="file" id="jsonFile" accept=".json,application/json" hidden />
+
+      <!-- 采集结果队列 -->
+      <div class="section">
+        <div class="row">
+          <button id="extract" class="btn primary">提取字段值</button>
+          <button id="export" class="btn ghost">导出CSV</button>
+          <button id="clearCap" class="btn ghost">清空</button>
+        </div>
+        <div id="queue" class="queue"></div>
+      </div>
+
+      <!-- 每日统计 -->
+      <div class="section">
+        <div class="fieldtitle">每日统计</div>
+        <div id="statsBox" class="statsbox"></div>
+        <div class="row">
+          <button id="exportStats" class="btn ghost">导出统计CSV</button>
+          <button id="clearStats" class="btn ghost">清空统计</button>
+        </div>
+      </div>
+
+      <p id="status" class="status"></p>
+      <p class="tip">提示：标红只是视觉标记，不影响提交。添加/删除/导入队列会自动刷新页面标记；“备份配置”可整体导出（设密码则加密），换电脑后“恢复配置”一键还原。</p>
+    </div>
+    <script src="popup.js"></script>
+  </body>
+</html>

@@ -1,0 +1,138 @@
+# 字段标红助手 · Field Highlighter
+
+> 一个用于**资料审查 / 内容审核 / 合规检查**的浏览器标注工具：把页面里你关心的字段（表单字段或文本）标红，方便逐条核对。
+> **纯本机运行，零网络请求，数据只存在你自己的浏览器里。**
+
+**English:** A browser extension (and a bookmarklet) that highlights specified page fields/labels in red for document review, content moderation, and compliance checks. Fully local — no network requests, no tracking, no backend. Works on Chrome / Edge / any Chromium browser; the bookmarklet also works on Firefox and Safari.
+
+---
+
+## ✨ 功能特性
+
+- **字段识别范围全**：原生表单（`input/textarea/select`）、ARIA 角色控件（`combobox/searchbox/switch/spinbutton…`）、`contenteditable`、`iframe` 内字段、Shadow DOM 内的字段，都能识别并标红。
+- **队列化词库**：按「类型 + 关键词」逐条添加，例如 `外派类 / 驻外`、`合规类 / 劳动法`。支持行内编辑、删除、CSV 批量导入导出。
+- **三档匹配**：模糊（包含）/ 整词（带 CJK 边界，避免「卡」命中「卡车」）/ 正则（高级）。
+- **零 DOM 修改**：表单只加一个 CSS 样式类；文本高亮用浏览器原生 **CSS Custom Highlight API**（纯渲染层），**不影响提交、复制、另存**。
+- **动态内容**：基于 `MutationObserver` 增量扫描，页面刷新、点「同意」后换下一条内容都会自动重新标红。
+- **按站点作用域**：队列可限定「仅当前站点生效」，并支持按站点筛选显示。
+- **每日统计**：按天记录标红次数与每个关键词命中次数，可导出 CSV 留档。
+- **备份 / 恢复**：整体导出 / 导入 JSON 配置（队列 + 采集结果 + 匹配设置），可选密码加密（AES-GCM）。换电脑免重导字段。
+- **总开关 / 快捷键 / 角标**：`Ctrl+Shift+H` 一键切换；扩展图标显示本页匹配数量。
+- **书签版（免安装）**：公司电脑装不了扩展时，用一段 `javascript:` 书签即可，零权限、跨浏览器。
+
+---
+
+## 🔒 安全模型（为什么可以放心用 / 开源）
+
+- **无网络请求**：代码里没有任何 `fetch` / `XMLHttpRequest` / `WebSocket` / `eval`。
+- **无外部权限**：`manifest.json` 仅声明 `storage` / `activeTab` / `sidePanel`，**没有 `host_permissions`**，Chrome 会直接拦截任何外联请求。
+- **数据不出本机**：所有队列、采集结果、统计都保存在 `chrome.storage.local`（扩展版）或 `localStorage`（书签版），上限约 10MB，超限自动裁剪。
+- **词库与代码分离**：标注规则是「数据」，存在用户浏览器；工具本身是「通用引擎」，可公开审计。
+- 详见 [SECURITY.md](./SECURITY.md)。
+
+---
+
+## 🚀 快速开始
+
+### 方式一：浏览器扩展（推荐，功能最全）
+
+适用于 Chrome / Edge / 任意 Chromium 内核浏览器。
+
+1. 下载本仓库（或发行包）并解压，得到 `chrome-field-highlighter` 文件夹。
+2. 打开浏览器扩展页：Chrome 访问 `chrome://extensions`，Edge 访问 `edge://extensions`。
+3. 打开右上角「开发者模式」。
+4. 点击「加载已解压的扩展程序」，选择该文件夹。
+5. 工具栏出现「字段标红助手」图标即成功。
+6. （可选）右键图标 →「在侧边栏中打开」，让面板常驻。
+
+> 改了代码后，回到扩展页点卡片上的「刷新」即可重新加载。
+
+### 方式二：书签版（免安装，跨浏览器）
+
+公司电脑装不了扩展、或想用 Firefox / Safari 时：
+
+1. 打开 `bookmarklet/书签版标红.html`（双击即可）。
+2. 按 `Ctrl+Shift+B` 显示书签栏，把红色「字段标红」按钮拖到书签栏。
+3. 在审核页点一下该书签，页面右上角弹出悬浮面板，添加队列 / 导入 CSV 即可标红。
+4. 零安装、零权限，企业管控一般不拦截书签；队列按网站分别记住，数据不出本机。
+
+> 书签版为精简版；统计、多站点队列、备份加密等完整功能请用扩展版。
+> 源码 `bookmarklet/bookmarklet-src.js` 可直接审查，无任何网络请求。
+
+更详细的使用说明见 [docs/usage.md](./docs/usage.md)。
+
+---
+
+## 📁 项目结构
+
+```
+chrome-field-highlighter/
+├── manifest.json            # MV3 扩展清单（仓库根目录即「加载已解压」入口）
+├── background.js            # Service Worker：快捷键、角标计数、每日统计落库
+├── content.js               # 内容脚本：字段采集、标红、增量扫描
+├── popup.html / .css / .js  # 弹出面板 / 侧边栏 UI
+├── icons/                   # 扩展图标（icon-16/48/128.png，由 _gen_icons.py 生成）
+├── bookmarklet/             # 书签版：源码 + 生成脚本 + 已生成的 HTML
+│   ├── bookmarklet-src.js
+│   ├── _gen_bookmarklet_page.py
+│   └── 书签版标红.html
+├── tests/
+│   └── test-popup-smoke.js  # Node 模拟环境冒烟测试（node tests/test-popup-smoke.js）
+├── docs/
+│   └── usage.md             # 详细使用说明（中文）
+├── .github/                 # Issue / PR 模板
+├── README.md
+├── LICENSE                  # MIT
+├── SECURITY.md
+├── CONTRIBUTING.md
+└── CHANGELOG.md
+```
+
+---
+
+## 🛠 开发指南
+
+```bash
+# 重新生成书签版 HTML（改了 bookmarklet-src.js 后）
+python bookmarklet/_gen_bookmarklet_page.py
+
+# 重新生成图标（一般不需要）
+python icons/_gen_icons.py
+
+# 跑面板冒烟测试（验证队列渲染 / 行内编辑 / 每日统计）
+node tests/test-popup-smoke.js
+```
+
+扩展无需构建步骤，改完代码在扩展页点「刷新」即可。
+
+---
+
+## 🌐 浏览器兼容性
+
+| 环境 | 扩展版 | 书签版 |
+|---|---|---|
+| Chrome / Edge / Chromium | ✅ 直接加载 | ✅ |
+| Firefox | ⚠️ 需小幅适配（MV3 支持有限） | ✅ |
+| Safari (macOS/iOS) | ⚠️ 需经 Xcode `safari-web-extension` 转换 | ✅ |
+| 公司管控禁止装扩展 | ❌ | ✅ 书签版可用 |
+
+侧边栏、快捷键需要较新版本 Chrome / Edge（114+）。`chrome://` 系统页面浏览器禁止注入，不生效。
+
+---
+
+## 🗺 路线图
+
+- [x] 扩展版 + 书签版（跨浏览器免安装方案）
+- [x] 队列、按站点作用域、每日统计、备份加密
+- [ ] **Edge Add-ons 上架**（代码同源，几乎零改动）
+- [ ] **Firefox / Safari 适配**（Safari 需 Web Extension 转换）
+- [ ] 云同步词库 / 团队协作（商业化高级功能候选）
+- [ ] 统计报表可视化导出（高级功能候选）
+
+欢迎通过 Issue 提需求或报 bug，参见 [CONTRIBUTING.md](./CONTRIBUTING.md)。
+
+---
+
+## 📄 许可证
+
+[MIT](./LICENSE) © 2026 字段标红助手项目作者。可自由用于个人与公司内部；如需闭源分发或商业产品化，请先阅读许可证并保留版权声明。

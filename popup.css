@@ -1,0 +1,378 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  background: #fafafa;
+  color: #222;
+}
+.app {
+  width: 340px;
+  padding: 14px 16px 16px;
+}
+@media (min-width: 400px) {
+  .app {
+    width: auto;
+    max-width: 560px;
+  }
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.head h1 {
+  font-size: 15px;
+  margin: 0;
+  font-weight: 600;
+  flex: 1;
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #e53935;
+  display: inline-block;
+}
+
+/* 总开关 */
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: #666;
+  cursor: pointer;
+  user-select: none;
+}
+
+/* 队列工具行 */
+.queuetools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.queuetools .lbl {
+  margin-bottom: 0;
+}
+.sitefilter {
+  font-size: 11px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 2px 4px;
+  background: #fff;
+  color: #555;
+}
+.siteonly {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #888;
+  margin-top: 6px;
+  cursor: pointer;
+}
+
+/* 两列选项区 */
+.two-col {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0;
+}
+.two-col .modes {
+  flex: 1;
+  margin: 0;
+}
+
+/* 备份密码输入 */
+.pwdinput {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 8px;
+  font-size: 12px;
+  outline: none;
+}
+
+/* 队列条目按钮与站点标签 */
+.qedit {
+  border: none;
+  background: none;
+  color: #999;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 0 2px;
+}
+.qedit:hover {
+  color: #1565c0;
+}
+.qsite {
+  font-size: 10px;
+  color: #1565c0;
+  background: #e3f2fd;
+  border-radius: 4px;
+  padding: 0 4px;
+  margin-left: 4px;
+}
+.qedit-input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #e53935;
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-size: 12px;
+  outline: none;
+}
+.lbl {
+  display: block;
+  font-size: 12px;
+  color: #666;
+  margin-bottom: 6px;
+}
+
+/* 添加行：类型 + 关键词 + 按钮 */
+.addrow {
+  display: flex;
+  gap: 6px;
+}
+.addrow input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 7px 8px;
+  font-size: 13px;
+  outline: none;
+}
+.addrow input:focus {
+  border-color: #e53935;
+}
+.btn.small {
+  flex: 0 0 auto;
+  padding: 7px 12px;
+}
+
+/* 定义队列列表 */
+.queuelist {
+  margin-top: 8px;
+  max-height: 150px;
+  overflow-y: auto;
+  border: 1px solid #eee;
+  border-radius: 8px;
+  padding: 4px 6px;
+}
+.qdef {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+  padding: 4px 2px;
+  border-bottom: 1px dashed #f0f0f0;
+}
+.qdef:last-child {
+  border-bottom: none;
+}
+.qdef-text {
+  word-break: break-all;
+}
+.qdef-kw {
+  color: #e53935;
+  font-weight: 600;
+}
+.qdel {
+  border: none;
+  background: none;
+  color: #bbb;
+  font-size: 15px;
+  cursor: pointer;
+  padding: 0 2px;
+  line-height: 1;
+}
+.qdel:hover {
+  color: #e53935;
+}
+.empty {
+  font-size: 12px;
+  color: #aaa;
+  padding: 6px 2px;
+}
+
+.modes {
+  border: 1px solid #ececec;
+  border-radius: 8px;
+  margin: 12px 0;
+  padding: 8px 10px;
+}
+.modes legend {
+  font-size: 12px;
+  color: #666;
+  padding: 0 4px;
+}
+.modes label {
+  display: block;
+  font-size: 13px;
+  margin: 4px 0;
+  cursor: pointer;
+}
+.row {
+  display: flex;
+  gap: 8px;
+}
+.row + .row {
+  margin-top: 8px;
+}
+.btn {
+  flex: 1;
+  border: none;
+  border-radius: 8px;
+  padding: 9px 0;
+  font-size: 13px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.btn.primary {
+  background: #e53935;
+  color: #fff;
+}
+.btn.primary:hover {
+  background: #c62828;
+}
+.btn.ghost {
+  background: #eee;
+  color: #333;
+}
+.btn.ghost:hover {
+  background: #e0e0e0;
+}
+
+/* 采集结果队列 */
+.section {
+  margin-top: 12px;
+  border-top: 1px solid #eee;
+  padding-top: 12px;
+}
+.queue {
+  margin-top: 10px;
+  max-height: 200px;
+  overflow-y: auto;
+  border: 1px solid #eee;
+  border-radius: 8px;
+  padding: 6px;
+}
+.qitem {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  font-size: 13px;
+  padding: 4px 2px;
+  border-bottom: 1px dashed #f0f0f0;
+  word-break: break-all;
+}
+.qitem:last-child {
+  border-bottom: none;
+}
+.qidx {
+  color: #bbb;
+  font-size: 11px;
+  min-width: 18px;
+  text-align: right;
+}
+.qkey {
+  color: #333;
+  font-weight: 600;
+}
+.qval {
+  color: #e53935;
+}
+
+/* 本页匹配字段 */
+.fieldbox {
+  margin-top: 12px;
+  border: 1px solid #eee;
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+.fieldtitle {
+  font-size: 12px;
+  color: #666;
+  margin-bottom: 4px;
+}
+.fieldlist {
+  max-height: 140px;
+  overflow-y: auto;
+}
+.fitem {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  font-size: 13px;
+  padding: 3px 0;
+  border-bottom: 1px dashed #f0f0f0;
+  word-break: break-all;
+}
+.fitem:last-child {
+  border-bottom: none;
+}
+.fname {
+  font-weight: 600;
+  color: #333;
+}
+.fkind {
+  font-size: 11px;
+  color: #888;
+  background: #f2f2f2;
+  border-radius: 4px;
+  padding: 0 4px;
+  flex: 0 0 auto;
+}
+.fkw {
+  font-size: 11px;
+  color: #e53935;
+  flex: 0 0 auto;
+}
+
+/* 每日统计 */
+.statsbox {
+  max-height: 160px;
+  overflow-y: auto;
+  border: 1px solid #eee;
+  border-radius: 8px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+}
+.sitem {
+  padding: 4px 0;
+  border-bottom: 1px dashed #f0f0f0;
+}
+.sitem:last-child {
+  border-bottom: none;
+}
+.shead {
+  font-size: 12px;
+  font-weight: 600;
+  color: #333;
+}
+.sdetail {
+  font-size: 11px;
+  color: #e53935;
+  margin-top: 2px;
+  word-break: break-all;
+}
+
+.status {
+  min-height: 16px;
+  font-size: 12px;
+  color: #2e7d32;
+  margin: 8px 0 0;
+}
+.tip {
+  font-size: 11px;
+  color: #999;
+  margin: 10px 0 0;
+  line-height: 1.5;
+}
