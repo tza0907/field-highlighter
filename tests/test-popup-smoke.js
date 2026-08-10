@@ -135,7 +135,7 @@ global.window = {};
 global.URL = global.URL || {};
 global.prompt = () => '';
 
-require('./popup.js');
+require('../popup.js');
 
 setTimeout(() => {
   const q = byId.queueList;
