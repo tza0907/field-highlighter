@@ -3,9 +3,19 @@
 > 一个用于**资料审查 / 内容审核 / 合规检查**的浏览器标注工具：把页面里你关心的字段（表单字段或文本）标红，方便逐条核对。
 > **纯本机运行，零网络请求，数据只存在你自己的浏览器里。**
 
-**English:** A browser extension (and a bookmarklet) that highlights specified page fields/labels in red for document review, content moderation, and compliance checks. Fully local — no network requests, no tracking, no backend. Works on Chrome / Edge / any Chromium browser; the bookmarklet also works on Firefox and Safari.
+> A browser extension (and a bookmarklet) that highlights specified page fields/labels in red for document review, content moderation, and compliance checks. **Fully local — no network requests, no tracking, no backend.**
+
+<p align="center">
+  <b>语言 / Language：</b>
+  <a href="#zh">🇨🇳 中文</a> &nbsp;·&nbsp; <a href="#en">🇬🇧 English</a>
+</p>
 
 ---
+
+<a id="zh"></a>
+
+<details open>
+<summary><b>🇨🇳 中文文档</b></summary>
 
 ## ✨ 功能特性
 
@@ -136,3 +146,144 @@ node tests/test-popup-smoke.js
 ## 📄 许可证
 
 [MIT](./LICENSE) © 2026 字段标红助手项目作者。可自由用于个人与公司内部；如需闭源分发或商业产品化，请先阅读许可证并保留版权声明。
+
+</details>
+
+---
+
+<a id="en"></a>
+
+<details>
+<summary><b>🇬🇧 English</b></summary>
+
+## ✨ Features
+
+- **Wide field coverage**: native form controls (`input/textarea/select`), ARIA role widgets (`combobox/searchbox/switch/spinbutton…`), `contenteditable`, fields inside `iframe`s, and fields inside Shadow DOM — all recognized and highlighted.
+- **Queue-based keyword library**: add entries by "type + keyword", e.g. `Assignment / Overseas`, `Compliance / Labor Law`. Inline edit, delete, and CSV bulk import/export.
+- **Three matching modes**: fuzzy (contains) / whole-word (with CJK boundaries, so "卡" won't match "卡车") / regex (advanced).
+- **Zero DOM mutation**: forms only receive a CSS class; text highlighting uses the native **CSS Custom Highlight API** (render-layer only) — does **not** affect submit, copy, or save.
+- **Dynamic content**: incremental scanning via `MutationObserver`; page refresh or clicking "Approve" to load the next item re-highlights automatically.
+- **Per-site scope**: queue can be limited to "current site only", with site filtering in the panel.
+- **Daily stats**: records highlight counts and per-keyword hits per day; exportable to CSV.
+- **Backup / restore**: export/import the whole JSON config (queue + captured results + match settings), optional password encryption (AES-GCM). Move to another PC without re-importing fields.
+- **Master switch / shortcut / badge**: `Ctrl+Shift+H` toggles in one key; the toolbar icon shows the match count on the current page.
+- **Bookmarklet (no install)**: when the managed PC can't install extensions, a `javascript:` bookmark works with zero permissions, cross-browser.
+
+---
+
+## 🔒 Security model (why it's safe / open-source friendly)
+
+- **No network requests**: no `fetch` / `XMLHttpRequest` / `WebSocket` / `eval` anywhere in the code.
+- **No external permissions**: `manifest.json` only declares `storage` / `activeTab` / `sidePanel`, with **no `host_permissions`**, so Chrome blocks any outbound request.
+- **Data stays on your machine**: all queues, captured results, and stats are kept in `chrome.storage.local` (extension) or `localStorage` (bookmarklet), ~10 MB cap with auto-trim.
+- **Keyword library separated from code**: rules are "data" stored in the user's browser; the tool itself is a generic, auditable engine.
+- See [SECURITY.md](./SECURITY.md).
+
+---
+
+## 🚀 Quick start
+
+### Option 1: Browser extension (recommended, most complete)
+
+For Chrome / Edge / any Chromium browser.
+
+1. Download/clone this repo (or the release zip) and unzip to get `chrome-field-highlighter`.
+2. Open the extensions page: `chrome://extensions` (Chrome) or `edge://extensions` (Edge).
+3. Enable "Developer mode" (top-right).
+4. Click "Load unpacked" and select the folder.
+5. The "字段标红助手" icon appears in the toolbar.
+6. (Optional) Right-click the icon → "Open in side panel" to keep the panel docked.
+
+> After editing code, go back to the extensions page and click the refresh icon on the card to reload.
+
+### Option 2: Bookmarklet (no install, cross-browser)
+
+For managed PCs that block extensions, or Firefox / Safari:
+
+1. Open `bookmarklet/书签版标红.html` (double-click).
+2. Press `Ctrl+Shift+B` to show the bookmarks bar, drag the red "字段标红" button onto it.
+3. On the review page, click the bookmark; a floating panel appears top-right — add queues / import CSV to highlight.
+4. Zero install, zero permissions; corporate policies rarely block bookmarks; queues are remembered per site, data stays local.
+
+> The bookmarklet is the lite version; full features (stats, multi-site queues, encrypted backup) require the extension.
+> Source `bookmarklet/bookmarklet-src.js` is fully auditable, with no network requests.
+
+See [docs/usage.md](./docs/usage.md) for details.
+
+---
+
+## 📁 Project structure
+
+```
+chrome-field-highlighter/
+├── manifest.json            # MV3 extension manifest (repo root = "Load unpacked" entry)
+├── background.js            # Service Worker: shortcut, badge count, daily stats
+├── content.js               # Content script: field collection, highlight, incremental scan
+├── popup.html / .css / .js  # Popup / side-panel UI
+├── icons/                   # Extension icons (icon-16/48/128.png, generated by _gen_icons.py)
+├── bookmarklet/             # Bookmarklet: source + generator + generated HTML
+│   ├── bookmarklet-src.js
+│   ├── _gen_bookmarklet_page.py
+│   └── 书签版标红.html
+├── tests/
+│   └── test-popup-smoke.js  # Node smoke test (node tests/test-popup-smoke.js)
+├── docs/
+│   └── usage.md             # Detailed usage guide (Chinese)
+├── .github/                 # Issue / PR templates
+├── README.md
+├── LICENSE                  # MIT
+├── SECURITY.md
+├── CONTRIBUTING.md
+└── CHANGELOG.md
+```
+
+---
+
+## 🛠 Development
+
+```bash
+# Regenerate the bookmarklet HTML (after editing bookmarklet-src.js)
+python bookmarklet/_gen_bookmarklet_page.py
+
+# Regenerate icons (usually not needed)
+python icons/_gen_icons.py
+
+# Run the popup smoke test (queue render / inline edit / daily stats)
+node tests/test-popup-smoke.js
+```
+
+No build step for the extension — edit code and click "refresh" on the extensions page.
+
+---
+
+## 🌐 Browser compatibility
+
+| Environment | Extension | Bookmarklet |
+|---|---|---|
+| Chrome / Edge / Chromium | ✅ Load directly | ✅ |
+| Firefox | ⚠️ Minor adaptation needed (limited MV3 support) | ✅ |
+| Safari (macOS/iOS) | ⚠️ Needs Xcode `safari-web-extension` conversion | ✅ |
+| Corporate policy blocks extensions | ❌ | ✅ Bookmarklet works |
+
+The side panel and shortcuts need a recent Chrome / Edge (114+). `chrome://` system pages block injection and won't be highlighted.
+
+---
+
+## 🗺 Roadmap
+
+- [x] Extension + bookmarklet (cross-browser, no-install option)
+- [x] Queue, per-site scope, daily stats, encrypted backup
+- [ ] **Edge Add-ons publish** (same codebase, near-zero changes)
+- [ ] **Firefox / Safari support** (Safari needs Web Extension conversion)
+- [ ] Cloud-synced keyword library / team collaboration (commercial candidate)
+- [ ] Visual stats report export (premium candidate)
+
+Issues and feature requests are welcome; see [CONTRIBUTING.md](./CONTRIBUTING.md).
+
+---
+
+## 📄 License
+
+[MIT](./LICENSE) © 2026 Field Highlighter authors. Free for personal and internal company use; for closed-source distribution or commercial products, read the license and keep the copyright notice.
+
+</details>
