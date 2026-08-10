@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>字段标红助手 · Field Highlighter</title>
+<style>
+  :root{
+    --bg:#ffffff; --fg:#1f2328; --muted:#656d76; --border:#d0d7de;
+    --accent:#cf222e; --accent-soft:#fff0f0; --code-bg:#f6f8fa; --card:#fbfcfd;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--fg);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,"PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.7; font-size:16px;
+  }
+  .wrap{max-width:880px; margin:0 auto; padding:24px 20px 80px}
+  header{
+    position:sticky; top:0; z-index:10; background:rgba(255,255,255,.92);
+    backdrop-filter:blur(6px); border-bottom:1px solid var(--border);
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    padding:12px 20px; margin:0 -20px 24px;
+  }
+  header h1{font-size:18px; margin:0; display:flex; align-items:center; gap:8px}
+  .badge{font-size:12px; color:var(--muted); font-weight:400}
+  .switch{
+    display:inline-flex; border:1px solid var(--border); border-radius:999px;
+    overflow:hidden; background:var(--code-bg); flex:0 0 auto;
+  }
+  .switch button{
+    border:0; background:transparent; padding:7px 16px; font-size:14px; cursor:pointer;
+    color:var(--muted); font-weight:600; transition:.15s;
+  }
+  .switch button.active{background:var(--accent); color:#fff}
+  .switch button:not(.active):hover{color:var(--fg)}
+  .tag{background:var(--accent-soft); border:1px solid #f3c2c6; color:var(--accent);
+    padding:2px 8px; border-radius:6px; font-size:13px}
+  .lead{color:var(--muted); border-left:4px solid var(--accent); padding:6px 14px; margin:14px 0 28px; background:var(--card)}
+  section{margin:28px 0}
+  h2{font-size:21px; margin:0 0 12px; display:flex; align-items:center; gap:8px}
+  h3{font-size:16px; margin:18px 0 6px}
+  ul{padding-left:22px} li{margin:6px 0}
+  code{background:var(--code-bg); padding:2px 6px; border-radius:5px; font-size:13px; font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+  pre{background:var(--code-bg); padding:14px 16px; border-radius:10px; overflow:auto; border:1px solid var(--border)}
+  pre code{background:transparent; padding:0}
+  table{border-collapse:collapse; width:100%; margin:10px 0; font-size:14px}
+  th,td{border:1px solid var(--border); padding:8px 10px; text-align:left}
+  th{background:var(--code-bg)}
+  a{color:var(--accent); text-decoration:none}
+  a:hover{text-decoration:underline}
+  .footer{margin-top:48px; padding-top:18px; border-top:1px solid var(--border); color:var(--muted); font-size:13px}
+  /* 真·切换：隐藏另一种语言 */
+  body.lang-zh [data-lang="en"]{display:none}
+  body.lang-en [data-lang="zh"]{display:none}
+  noscript .ns-note{background:#fff8e6; border:1px solid #f0d58c; padding:10px 14px; border-radius:8px; color:#7a5b00}
+  @media (max-width:560px){ header h1{font-size:15px} .wrap{padding-top:16px} }
+</style>
+</head>
+<body class="lang-zh">
+<header>
+  <h1>🔴 字段标红助手 <span class="badge">Field Highlighter</span></h1>
+  <div class="switch" role="group" aria-label="language switch">
+    <button id="btn-zh" class="active" onclick="setLang('zh')">🇨🇳 中文</button>
+    <button id="btn-en" onclick="setLang('en')">🇬🇧 English</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <noscript><div class="ns-note">⚠️ 当前浏览器禁用了 JavaScript，无法切换语言，下方同时显示中文与英文。 / JavaScript is disabled, both languages are shown below.</div></noscript>
+
+  <!-- ===================== 中文 ===================== -->
+  <div data-lang="zh">
+    <p class="lead">一个用于<strong>资料审查 / 内容审核 / 合规检查</strong>的浏览器标注工具：把页面里你关心的字段（表单字段或文本）标红，方便逐条核对。<br><strong>纯本机运行，零网络请求，数据只存在你自己的浏览器里。</strong></p>
+
+    <section>
+      <h2>✨ 功能特性</h2>
+      <ul>
+        <li><strong>字段识别范围全</strong>：原生表单（<code>input/textarea/select</code>）、ARIA 角色控件（<code>combobox/searchbox/switch/spinbutton…</code>）、<code>contenteditable</code>、<code>iframe</code> 内字段、Shadow DOM 内的字段，都能识别并标红。</li>
+        <li><strong>队列化词库</strong>：按「类型 + 关键词」逐条添加，例如 <code>外派类 / 驻外</code>、<code>合规类 / 劳动法</code>。支持行内编辑、删除、CSV 批量导入导出。</li>
+        <li><strong>三档匹配</strong>：模糊（包含）/ 整词（带 CJK 边界，避免「卡」命中「卡车」）/ 正则（高级）。</li>
+        <li><strong>零 DOM 修改</strong>：表单只加一个 CSS 样式类；文本高亮用浏览器原生 <strong>CSS Custom Highlight API</strong>（纯渲染层），<strong>不影响提交、复制、另存</strong>。</li>
+        <li><strong>动态内容</strong>：基于 <code>MutationObserver</code> 增量扫描，页面刷新、点「同意」后换下一条内容都会自动重新标红。</li>
+        <li><strong>按站点作用域</strong>：队列可限定「仅当前站点生效」，并支持按站点筛选显示。</li>
+        <li><strong>每日统计</strong>：按天记录标红次数与每个关键词命中次数，可导出 CSV 留档。</li>
+        <li><strong>备份 / 恢复</strong>：整体导出 / 导入 JSON 配置（队列 + 采集结果 + 匹配设置），可选密码加密（AES-GCM）。换电脑免重导字段。</li>
+        <li><strong>总开关 / 快捷键 / 角标</strong>：<code>Ctrl+Shift+H</code> 一键切换；扩展图标显示本页匹配数量。</li>
+        <li><strong>书签版（免安装）</strong>：公司电脑装不了扩展时，用一段 <code>javascript:</code> 书签即可，零权限、跨浏览器。</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>🔒 安全模型（为什么可以放心用 / 开源）</h2>
+      <ul>
+        <li><strong>无网络请求</strong>：代码里没有任何 <code>fetch</code> / <code>XMLHttpRequest</code> / <code>WebSocket</code> / <code>eval</code>。</li>
+        <li><strong>无外部权限</strong>：<code>manifest.json</code> 仅声明 <code>storage</code> / <code>activeTab</code> / <code>sidePanel</code>，<strong>没有 <code>host_permissions</code></strong>，Chrome 会直接拦截任何外联请求。</li>
+        <li><strong>数据不出本机</strong>：所有队列、采集结果、统计都保存在 <code>chrome.storage.local</code>（扩展版）或 <code>localStorage</code>（书签版），上限约 10MB，超限自动裁剪。</li>
+        <li><strong>词库与代码分离</strong>：标注规则是「数据」，存在用户浏览器；工具本身是「通用引擎」，可公开审计。</li>
+      </ul>
+      <p>详见 <a href="https://github.com/tza0907/field-highlighter/blob/main/SECURITY.md">SECURITY.md</a>。</p>
+    </section>
+
+    <section>
+      <h2>🚀 快速开始</h2>
+      <h3>方式一：浏览器扩展（推荐，功能最全）</h3>
+      <p>适用于 Chrome / Edge / 任意 Chromium 内核浏览器。</p>
+      <ul>
+        <li>下载本仓库（或发行包）并解压，得到 <code>chrome-field-highlighter</code> 文件夹。</li>
+        <li>打开浏览器扩展页：Chrome 访问 <code>chrome://extensions</code>，Edge 访问 <code>edge://extensions</code>。</li>
+        <li>打开右上角「开发者模式」。</li>
+        <li>点击「加载已解压的扩展程序」，选择该文件夹。</li>
+        <li>工具栏出现「字段标红助手」图标即成功。</li>
+        <li>（可选）右键图标 →「在侧边栏中打开」，让面板常驻。</li>
+      </ul>
+      <blockquote>改了代码后，回到扩展页点卡片上的「刷新」即可重新加载。</blockquote>
+
+      <h3>方式二：书签版（免安装，跨浏览器）</h3>
+      <p>公司电脑装不了扩展、或想用 Firefox / Safari 时：</p>
+      <ul>
+        <li>打开 <code>bookmarklet/书签版标红.html</code>（双击即可）。</li>
+        <li>按 <code>Ctrl+Shift+B</code> 显示书签栏，把红色「字段标红」按钮拖到书签栏。</li>
+        <li>在审核页点一下该书签，页面右上角弹出悬浮面板，添加队列 / 导入 CSV 即可标红。</li>
+        <li>零安装、零权限，企业管控一般不拦截书签；队列按网站分别记住，数据不出本机。</li>
+      </ul>
+      <p>更详细的使用说明见 <a href="https://github.com/tza0907/field-highlighter/blob/main/docs/usage.md">docs/usage.md</a>。</p>
+    </section>
+
+    <section>
+      <h2>📁 项目结构</h2>
+      <pre><code>chrome-field-highlighter/
+├── manifest.json            # MV3 扩展清单（仓库根目录即「加载已解压」入口）
+├── background.js            # Service Worker：快捷键、角标计数、每日统计落库
+├── content.js               # 内容脚本：字段采集、标红、增量扫描
+├── popup.html / .css / .js  # 弹出面板 / 侧边栏 UI
+├── icons/                   # 扩展图标（icon-16/48/128.png）
+├── bookmarklet/             # 书签版：源码 + 生成脚本 + 已生成的 HTML
+├── tests/                   # Node 冒烟测试
+├── docs/                    # 使用说明 + 本页（Pages 双语版）
+├── .github/                 # Issue / PR 模板
+└── README.md / LICENSE / SECURITY.md / CONTRIBUTING.md / CHANGELOG.md</code></pre>
+    </section>
+
+    <section>
+      <h2>🛠 开发指南</h2>
+      <pre><code># 重新生成书签版 HTML（改了 bookmarklet-src.js 后）
+python bookmarklet/_gen_bookmarklet_page.py
+
+# 跑面板冒烟测试
+node tests/test-popup-smoke.js</code></pre>
+      <p>扩展无需构建步骤，改完代码在扩展页点「刷新」即可。</p>
+    </section>
+
+    <section>
+      <h2>🌐 浏览器兼容性</h2>
+      <table>
+        <tr><th>环境</th><th>扩展版</th><th>书签版</th></tr>
+        <tr><td>Chrome / Edge / Chromium</td><td>✅ 直接加载</td><td>✅</td></tr>
+        <tr><td>Firefox</td><td>⚠️ 需小幅适配（MV3 支持有限）</td><td>✅</td></tr>
+        <tr><td>Safari (macOS/iOS)</td><td>⚠️ 需经 Xcode <code>safari-web-extension</code> 转换</td><td>✅</td></tr>
+        <tr><td>公司管控禁止装扩展</td><td>❌</td><td>✅ 书签版可用</td></tr>
+      </table>
+      <p>侧边栏、快捷键需要较新版本 Chrome / Edge（114+）。<code>chrome://</code> 系统页面浏览器禁止注入，不生效。</p>
+    </section>
+
+    <section>
+      <h2>🗺 路线图</h2>
+      <ul>
+        <li>✅ 扩展版 + 书签版（跨浏览器免安装方案）</li>
+        <li>✅ 队列、按站点作用域、每日统计、备份加密</li>
+        <li>⬜ <strong>Edge Add-ons 上架</strong>（代码同源，几乎零改动）</li>
+        <li>⬜ <strong>Firefox / Safari 适配</strong>（Safari 需 Web Extension 转换）</li>
+        <li>⬜ 云同步词库 / 团队协作（商业化高级功能候选）</li>
+        <li>⬜ 统计报表可视化导出（高级功能候选）</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>📄 许可证</h2>
+      <p><a href="https://github.com/tza0907/field-highlighter/blob/main/LICENSE">MIT</a> © 2026 字段标红助手项目作者。可自由用于个人与公司内部；如需闭源分发或商业产品化，请先阅读许可证并保留版权声明。</p>
+    </section>
+  </div>
+
+  <!-- ===================== English ===================== -->
+  <div data-lang="en">
+    <p class="lead">A browser extension (and a bookmarklet) that highlights specified page fields/labels in red for <strong>document review, content moderation, and compliance checks</strong>.<br><strong>Fully local — no network requests, no tracking, no backend.</strong></p>
+
+    <section>
+      <h2>✨ Features</h2>
+      <ul>
+        <li><strong>Wide field coverage</strong>: native form controls (<code>input/textarea/select</code>), ARIA role widgets (<code>combobox/searchbox/switch/spinbutton…</code>), <code>contenteditable</code>, fields inside <code>iframe</code>s, and fields inside Shadow DOM — all recognized and highlighted.</li>
+        <li><strong>Queue-based keyword library</strong>: add entries by "type + keyword", e.g. <code>Assignment / Overseas</code>, <code>Compliance / Labor Law</code>. Inline edit, delete, and CSV bulk import/export.</li>
+        <li><strong>Three matching modes</strong>: fuzzy (contains) / whole-word (with CJK boundaries, so "卡" won't match "卡车") / regex (advanced).</li>
+        <li><strong>Zero DOM mutation</strong>: forms only receive a CSS class; text highlighting uses the native <strong>CSS Custom Highlight API</strong> (render-layer only) — does <strong>not</strong> affect submit, copy, or save.</li>
+        <li><strong>Dynamic content</strong>: incremental scanning via <code>MutationObserver</code>; page refresh or clicking "Approve" to load the next item re-highlights automatically.</li>
+        <li><strong>Per-site scope</strong>: queue can be limited to "current site only", with site filtering in the panel.</li>
+        <li><strong>Daily stats</strong>: records highlight counts and per-keyword hits per day; exportable to CSV.</li>
+        <li><strong>Backup / restore</strong>: export/import the whole JSON config (queue + captured results + match settings), optional password encryption (AES-GCM). Move to another PC without re-importing fields.</li>
+        <li><strong>Master switch / shortcut / badge</strong>: <code>Ctrl+Shift+H</code> toggles in one key; the toolbar icon shows the match count on the current page.</li>
+        <li><strong>Bookmarklet (no install)</strong>: when the managed PC can't install extensions, a <code>javascript:</code> bookmark works with zero permissions, cross-browser.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>🔒 Security model (why it's safe / open-source friendly)</h2>
+      <ul>
+        <li><strong>No network requests</strong>: no <code>fetch</code> / <code>XMLHttpRequest</code> / <code>WebSocket</code> / <code>eval</code> anywhere in the code.</li>
+        <li><strong>No external permissions</strong>: <code>manifest.json</code> only declares <code>storage</code> / <code>activeTab</code> / <code>sidePanel</code>, with <strong>no <code>host_permissions</code></strong>, so Chrome blocks any outbound request.</li>
+        <li><strong>Data stays on your machine</strong>: all queues, captured results, and stats are kept in <code>chrome.storage.local</code> (extension) or <code>localStorage</code> (bookmarklet), ~10 MB cap with auto-trim.</li>
+        <li><strong>Keyword library separated from code</strong>: rules are "data" stored in the user's browser; the tool itself is a generic, auditable engine.</li>
+      </ul>
+      <p>See <a href="https://github.com/tza0907/field-highlighter/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+    </section>
+
+    <section>
+      <h2>🚀 Quick start</h2>
+      <h3>Option 1: Browser extension (recommended, most complete)</h3>
+      <p>For Chrome / Edge / any Chromium browser.</p>
+      <ul>
+        <li>Download/clone this repo (or the release zip) and unzip to get <code>chrome-field-highlighter</code>.</li>
+        <li>Open the extensions page: <code>chrome://extensions</code> (Chrome) or <code>edge://extensions</code> (Edge).</li>
+        <li>Enable "Developer mode" (top-right).</li>
+        <li>Click "Load unpacked" and select the folder.</li>
+        <li>The "字段标红助手" icon appears in the toolbar.</li>
+        <li>(Optional) Right-click the icon → "Open in side panel" to keep the panel docked.</li>
+      </ul>
+      <blockquote>After editing code, go back to the extensions page and click the refresh icon on the card to reload.</blockquote>
+
+      <h3>Option 2: Bookmarklet (no install, cross-browser)</h3>
+      <p>For managed PCs that block extensions, or Firefox / Safari:</p>
+      <ul>
+        <li>Open <code>bookmarklet/书签版标红.html</code> (double-click).</li>
+        <li>Press <code>Ctrl+Shift+B</code> to show the bookmarks bar, drag the red "字段标红" button onto it.</li>
+        <li>On the review page, click the bookmark; a floating panel appears top-right — add queues / import CSV to highlight.</li>
+        <li>Zero install, zero permissions; corporate policies rarely block bookmarks; queues are remembered per site, data stays local.</li>
+      </ul>
+      <p>See <a href="https://github.com/tza0907/field-highlighter/blob/main/docs/usage.md">docs/usage.md</a> for details.</p>
+    </section>
+
+    <section>
+      <h2>📁 Project structure</h2>
+      <pre><code>chrome-field-highlighter/
+├── manifest.json            # MV3 extension manifest (repo root = "Load unpacked" entry)
+├── background.js            # Service Worker: shortcut, badge count, daily stats
+├── content.js               # Content script: field collection, highlight, incremental scan
+├── popup.html / .css / .js  # Popup / side-panel UI
+├── icons/                   # Extension icons (icon-16/48/128.png)
+├── bookmarklet/             # Bookmarklet: source + generator + generated HTML
+├── tests/                   # Node smoke test
+├── docs/                    # Usage guide + this page (Pages bilingual)
+├── .github/                 # Issue / PR templates
+└── README.md / LICENSE / SECURITY.md / CONTRIBUTING.md / CHANGELOG.md</code></pre>
+    </section>
+
+    <section>
+      <h2>🛠 Development</h2>
+      <pre><code># Regenerate the bookmarklet HTML (after editing bookmarklet-src.js)
+python bookmarklet/_gen_bookmarklet_page.py
+
+# Run the popup smoke test
+node tests/test-popup-smoke.js</code></pre>
+      <p>No build step for the extension — edit code and click "refresh" on the extensions page.</p>
+    </section>
+
+    <section>
+      <h2>🌐 Browser compatibility</h2>
+      <table>
+        <tr><th>Environment</th><th>Extension</th><th>Bookmarklet</th></tr>
+        <tr><td>Chrome / Edge / Chromium</td><td>✅ Load directly</td><td>✅</td></tr>
+        <tr><td>Firefox</td><td>⚠️ Minor adaptation needed (limited MV3 support)</td><td>✅</td></tr>
+        <tr><td>Safari (macOS/iOS)</td><td>⚠️ Needs Xcode <code>safari-web-extension</code> conversion</td><td>✅</td></tr>
+        <tr><td>Corporate policy blocks extensions</td><td>❌</td><td>✅ Bookmarklet works</td></tr>
+      </table>
+      <p>The side panel and shortcuts need a recent Chrome / Edge (114+). <code>chrome://</code> system pages block injection and won't be highlighted.</p>
+    </section>
+
+    <section>
+      <h2>🗺 Roadmap</h2>
+      <ul>
+        <li>✅ Extension + bookmarklet (cross-browser, no-install option)</li>
+        <li>✅ Queue, per-site scope, daily stats, encrypted backup</li>
+        <li>⬜ <strong>Edge Add-ons publish</strong> (same codebase, near-zero changes)</li>
+        <li>⬜ <strong>Firefox / Safari support</strong> (Safari needs Web Extension conversion)</li>
+        <li>⬜ Cloud-synced keyword library / team collaboration (commercial candidate)</li>
+        <li>⬜ Visual stats report export (premium candidate)</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>📄 License</h2>
+      <p><a href="https://github.com/tza0907/field-highlighter/blob/main/LICENSE">MIT</a> © 2026 Field Highlighter authors. Free for personal and internal company use; for closed-source distribution or commercial products, read the license and keep the copyright notice.</p>
+    </section>
+  </div>
+
+  <div class="footer">
+    🔗 源码仓库 / Source: <a href="https://github.com/tza0907/field-highlighter">github.com/tza0907/field-highlighter</a><br>
+    📄 本页为 README 的「真·切换」在线版（GitHub Pages 托管）。
+  </div>
+</div>
+
+<script>
+  function setLang(lang){
+    document.body.className = 'lang-' + lang;
+    document.getElementById('btn-zh').classList.toggle('active', lang === 'zh');
+    document.getElementById('btn-en').classList.toggle('active', lang === 'en');
+    try { localStorage.setItem('fh-lang', lang); } catch(e){}
+  }
+  // 记忆上次选择；若浏览器偏好英文则默认英文
+  (function(){
+    var saved = null;
+    try { saved = localStorage.getItem('fh-lang'); } catch(e){}
+    var preferEn = (navigator.language || '').toLowerCase().indexOf('en') === 0;
+    var lang = saved || (preferEn ? 'en' : 'zh');
+    setLang(lang);
+  })();
+</script>
+</body>
+</html>
