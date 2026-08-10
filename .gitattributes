@@ -1,0 +1,10 @@
+# 统一换行符，避免跨平台（Windows/macOS/Linux）贡献者之间的 CRLF/LF 拉锯
+* text=auto eol=lf
+
+# 二进制资源
+*.png binary
+*.jpg binary
+*.gif binary
+
+# 含中文文件名 / HTML 的资源统一按文本处理
+*.html text eol=lf
