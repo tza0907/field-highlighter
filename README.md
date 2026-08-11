@@ -11,6 +11,8 @@
 </p>
 
 > 💡 GitHub 的 README 渲染会剥离 `<script>` 与 `<style>`，无法做 JS/CSS 隐藏式切换。因此两种语言都**完整展开**，上方链接用于在中文 / 英文之间**跳转**；点每块标题左侧的三角可随时收起/展开任意一块。
+>
+> 🌐 想要**真正的中英文一键切换**（隐藏另一种语言）？看在线版（GitHub Pages 托管，可跑 JS）：**https://tza0907.github.io/field-highlighter/**
 
 ---
 
