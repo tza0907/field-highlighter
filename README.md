@@ -138,9 +138,9 @@ node tests/test-popup-smoke.js
 
 - [x] 扩展版 + 书签版（跨浏览器免安装方案）
 - [x] 队列、按站点作用域、每日统计、备份加密
-- [ ] **Edge Add-ons 上架**（代码同源，几乎零改动）
-- [ ] **Firefox / Safari 适配**（Safari 需 Web Extension 转换）
-- [ ] 云同步词库 / 团队协作（商业化高级功能候选）
+- [x] **Edge Add-ons 上架指南** — 代码同源近乎零改动；[上架步骤](./docs/edge-publish.md) 与 [隐私声明](./docs/privacy-policy.md) 已就绪（实际上架需你的 Microsoft 账号）
+- [ ] **Safari 适配** — [转换指南](./docs/safari-port.md)（需 macOS + Xcode，核心标红逻辑可复用）
+- [ ] 云同步词库 / 团队协作（商业化高级功能候选；[验证方法](./docs/commercial-validation.md)）
 - [ ] 统计报表可视化导出（高级功能候选）
 
 欢迎通过 Issue 提需求或报 bug，参见 [CONTRIBUTING.md](./CONTRIBUTING.md)。
@@ -277,9 +277,9 @@ The side panel and shortcuts need a recent Chrome / Edge (114+). `chrome://` sys
 
 - [x] Extension + bookmarklet (cross-browser, no-install option)
 - [x] Queue, per-site scope, daily stats, encrypted backup
-- [ ] **Edge Add-ons publish** (same codebase, near-zero changes)
-- [ ] **Firefox / Safari support** (Safari needs Web Extension conversion)
-- [ ] Cloud-synced keyword library / team collaboration (commercial candidate)
+- [x] **Edge Add-ons publish guide** — same codebase, near-zero changes; [steps](./docs/edge-publish.md) & [privacy policy](./docs/privacy-policy.md) ready (actual publish needs your Microsoft account)
+- [ ] **Safari support** — [conversion guide](./docs/safari-port.md) (needs macOS + Xcode; core highlight logic reusable)
+- [ ] Cloud-synced keyword library / team collaboration (commercial candidate; [validation plan](./docs/commercial-validation.md))
 - [ ] Visual stats report export (premium candidate)
 
 Issues and feature requests are welcome; see [CONTRIBUTING.md](./CONTRIBUTING.md).
