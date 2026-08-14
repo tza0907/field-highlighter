@@ -24,7 +24,7 @@
 ## ✨ 功能特性
 
 - **字段识别范围全**：原生表单（`input/textarea/select`）、ARIA 角色控件（`combobox/searchbox/switch/spinbutton…`）、`contenteditable`、`iframe` 内字段、Shadow DOM 内的字段，都能识别并标红。
-- **队列化词库**：按「类型 + 关键词」逐条添加，例如 `外派类 / 驻外`、`合规类 / 劳动法`。支持行内编辑、删除、CSV 批量导入导出。
+- **队列化词库**：按「类型 + 关键词」添加，一条类型可挂多个关键词（同类型自动合并，支持逗号、顿号、分号批量输入），每个关键词可单独删除。支持行内编辑、CSV 批量导入导出。
 - **三档匹配**：模糊（包含）/ 整词（带 CJK 边界，避免「卡」命中「卡车」）/ 正则（高级）。
 - **零 DOM 修改**：表单只加一个 CSS 样式类；文本高亮用浏览器原生 **CSS Custom Highlight API**（纯渲染层），**不影响提交、复制、另存**。
 - **动态内容**：基于 `MutationObserver` 增量扫描，页面刷新、点「同意」后换下一条内容都会自动重新标红。
@@ -163,7 +163,7 @@ node tests/test-popup-smoke.js
 ## ✨ Features
 
 - **Wide field coverage**: native form controls (`input/textarea/select`), ARIA role widgets (`combobox/searchbox/switch/spinbutton…`), `contenteditable`, fields inside `iframe`s, and fields inside Shadow DOM — all recognized and highlighted.
-- **Queue-based keyword library**: add entries by "type + keyword", e.g. `Assignment / Overseas`, `Compliance / Labor Law`. Inline edit, delete, and CSV bulk import/export.
+- **Queue-based keyword library**: add entries by "type + keyword"; one type can hold multiple keywords (same type auto-merges, comma/、/； separated batch input supported), and each keyword can be removed individually. Inline edit and CSV bulk import/export.
 - **Three matching modes**: fuzzy (contains) / whole-word (with CJK boundaries, so "卡" won't match "卡车") / regex (advanced).
 - **Zero DOM mutation**: forms only receive a CSS class; text highlighting uses the native **CSS Custom Highlight API** (render-layer only) — does **not** affect submit, copy, or save.
 - **Dynamic content**: incremental scanning via `MutationObserver`; page refresh or clicking "Approve" to load the next item re-highlights automatically.

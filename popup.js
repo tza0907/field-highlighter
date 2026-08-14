@@ -170,7 +170,8 @@ function saveQueue(q, cb) {
   safeSet({ queue: q }, cb);
 }
 
-// 从 CSV 提取队列：识别「关键词/keyword/字段」列与「类型/备注/type」列
+// 从 CSV 提取队列：识别「关键词/keyword/字段」列与「类型/备注/type」列。
+// 同一「类型」的多行会自动合并为多个关键词（keywords 数组）。
 function csvToQueue(text) {
   const rows = parseCsv(text);
   if (!rows.length) return [];
@@ -180,20 +181,35 @@ function csvToQueue(text) {
   const hasHeader = kwIdx >= 0;
   const data = hasHeader ? rows.slice(1) : rows;
   if (kwIdx < 0) kwIdx = 0;
-  const out = [];
+  const groups = new Map(); // key: type + "@@@" + site -> 聚合项
   data.forEach((r) => {
     const kw = (r[kwIdx] || '').trim();
     if (!kw) return;
     const type = typeIdx >= 0 ? (r[typeIdx] || '').trim() : '';
-    out.push({ id: uid(), type: type, keyword: kw, site: '' });
+    const key = type + '@@@' + '';
+    if (!groups.has(key)) groups.set(key, { id: uid(), type: type, keywords: [], site: '' });
+    const g = groups.get(key);
+    if (!g.keywords.includes(kw)) g.keywords.push(kw);
   });
-  return out;
+  return [...groups.values()];
 }
 
-// 当前站点生效的关键词（site 为空 = 全部站点）
+// 当前站点生效的关键词（site 为空 = 全部站点）。
+// 一个「类型」可含多个关键词，这里把每条目的 keywords 数组全部展开。
 function queueKeywords(cb) {
   loadQueue((q) => {
-    cb(q.filter((x) => !x.site || x.site === currentOrigin).map((x) => x.keyword).filter(Boolean));
+    const list = [];
+    q.filter((x) => !x.site || x.site === currentOrigin).forEach((x) => {
+      const kws = Array.isArray(x.keywords)
+        ? x.keywords
+        : x.keyword != null
+        ? [x.keyword]
+        : [];
+      kws.forEach((kw) => {
+        if (kw) list.push(String(kw).trim());
+      });
+    });
+    cb(list.filter(Boolean));
   });
 }
 
@@ -217,10 +233,51 @@ function renderQueueList() {
       left.className = 'qdef-text';
       const t = document.createElement('b');
       t.textContent = item.type || '(未分类)';
-      const k = document.createElement('span');
-      k.className = 'qdef-kw';
-      k.textContent = item.keyword;
-      left.append(t, document.createTextNode('：'), k);
+      left.append(t, document.createTextNode('：'));
+      const kws = Array.isArray(item.keywords)
+        ? item.keywords
+        : item.keyword != null
+        ? [String(item.keyword)]
+        : [];
+      if (!kws.length) {
+        const none = document.createElement('span');
+        none.className = 'qdef-kw qdef-kw-empty';
+        none.textContent = '(无关键词)';
+        left.appendChild(none);
+      } else {
+        kws.forEach((kw, idx) => {
+          const k = document.createElement('span');
+          k.className = 'qdef-kw';
+          k.textContent = kw;
+          const kx = document.createElement('button');
+          kx.className = 'qkw-del';
+          kx.textContent = '×';
+          kx.title = '删除该关键词';
+          kx.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            loadQueue((arr) =>
+              saveQueue(
+                arr.map((x) => {
+                  if (x.id !== item.id) return x;
+                  const cur = Array.isArray(x.keywords)
+                    ? x.keywords.slice()
+                    : x.keyword != null
+                    ? [String(x.keyword)]
+                    : [];
+                  cur.splice(idx, 1);
+                  return Object.assign({}, x, { keywords: cur });
+                }),
+                () => {
+                  renderQueueList();
+                  syncApply();
+                }
+              )
+            );
+          });
+          k.appendChild(kx);
+          left.appendChild(k);
+        });
+      }
       if (item.site) {
         const st = document.createElement('span');
         st.className = 'qsite';
@@ -255,51 +312,41 @@ function renderQueueList() {
   });
 }
 
-// 行内直接编辑：点 ✎ 后当前行变成输入框，✓ 保存、× 取消
+// 行内编辑类型名：点 ✎ 后当前行变成输入框，✓ 保存、× 取消
 function renderEditRow(div, item) {
   div.innerHTML = '';
   const t = document.createElement('input');
   t.className = 'qedit-input';
   t.value = item.type || '';
   t.placeholder = '类型';
-  const k = document.createElement('input');
-  k.className = 'qedit-input';
-  k.value = item.keyword || '';
-  k.placeholder = '关键词';
   const save = document.createElement('button');
   save.className = 'qedit';
   save.textContent = '✓';
-  save.title = '保存修改';
+  save.title = '保存类型名';
   const cancel = document.createElement('button');
   cancel.className = 'qdel';
   cancel.textContent = '×';
   cancel.title = '取消';
   function doSave() {
-    const nk = k.value.trim();
-    if (!nk) {
-      setStatus('关键词不能为空。');
-      return;
-    }
+    const nt = t.value.trim();
     loadQueue((arr) => {
       const it = arr.find((x) => x.id === item.id);
-      if (it) {
-        it.type = t.value.trim();
-        it.keyword = nk;
-      }
+      if (!it) return;
+      it.type = nt;
       saveQueue(arr, () => {
         renderQueueList();
         syncApply();
-        setStatus(`已保存修改：${t.value.trim() || '(未分类)'}：${nk}`);
+        setStatus('类型已改为：' + (nt || '(未分类)'));
       });
     });
   }
   save.addEventListener('click', doSave);
   cancel.addEventListener('click', renderQueueList);
-  k.addEventListener('keydown', (e) => {
+  t.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') doSave();
   });
-  div.append(t, k, save, cancel);
-  k.focus();
+  div.append(t, save, cancel);
+  t.focus();
 }
 
 // ---------- 本页匹配字段展示 ----------
@@ -523,26 +570,40 @@ document.addEventListener('DOMContentLoaded', () => {
   // 站点筛选显示
   document.getElementById('siteFilter').addEventListener('change', renderQueueList);
 
-  // 添加（行内编辑负责修改，这里只新增）
+  // 添加：同一「类型 + 站点」会自动合并为多个关键词
   function addEntry() {
     const type = typeInput.value.trim();
-    const keyword = kwInput.value.trim();
+    const raw = kwInput.value.trim();
+    const parts = raw
+      .split(/[,\n，、;；]/)
+      .map((s) => s.trim())
+      .filter(Boolean);
     const site = document.getElementById('siteOnly').checked ? currentOrigin : '';
-    if (!keyword) {
-      setStatus('请先输入关键词。');
+    if (!parts.length) {
+      setStatus('请先输入关键词（多个可用逗号、顿号或分号分隔）。');
       return;
     }
     loadQueue((q) => {
-      if (q.some((x) => x.keyword === keyword && x.type === type && (x.site || '') === site)) {
-        setStatus('这条已经在队列里了。');
-        return;
+      const groupKey = type + '@@@' + site;
+      const group = q.find((x) => (x.type || '') + '@@@' + (x.site || '') === groupKey);
+      if (group) {
+        group.keywords = Array.isArray(group.keywords)
+          ? group.keywords
+          : group.keyword != null
+          ? [group.keyword]
+          : [];
+        parts.forEach((kw) => {
+          if (group.keywords.includes(kw)) return;
+          group.keywords.push(kw);
+        });
+      } else {
+        q.push({ id: uid(), type: type, keywords: parts.slice(), site: site });
       }
-      q.push({ id: uid(), type: type, keyword: keyword, site: site });
       saveQueue(q, () => {
         typeInput.value = '';
         kwInput.value = '';
         renderQueueList();
-        setStatus(`已保存：${type || '(未分类)'}：${keyword}`);
+        setStatus(`已保存：${type || '(未分类)'}：${parts.join('、')}` + (group ? '（已加入该类型）' : ''));
         syncApply();
       });
     });
@@ -623,17 +684,32 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     loadQueue((q) => {
-      const seen = new Set(q.map((x) => x.type + '' + x.keyword + '' + (x.site || '')));
+      const byKey = new Map();
+      q.forEach((x) => {
+        const key = (x.type || '') + '' + (x.site || '');
+        if (!byKey.has(key)) byKey.set(key, x);
+      });
       imported.forEach((it) => {
-        const k = it.type + '' + it.keyword + '' + (it.site || '');
-        if (!seen.has(k)) {
-          seen.add(k);
+        const key = (it.type || '') + '' + (it.site || '');
+        const existing = byKey.get(key);
+        if (existing) {
+          const merged = Array.isArray(existing.keywords)
+            ? existing.keywords.slice()
+            : existing.keyword != null
+            ? [String(existing.keyword)]
+            : [];
+          it.keywords.forEach((kw) => {
+            if (!merged.includes(kw)) merged.push(kw);
+          });
+          existing.keywords = merged;
+        } else {
+          byKey.set(key, it);
           q.push(it);
         }
       });
       saveQueue(q, () => {
         renderQueueList();
-        setStatus(`已导入 ${imported.length} 条，队列共 ${q.length} 条，已自动刷新标红。`);
+        setStatus(`已导入 ${imported.length} 组，队列共 ${q.length} 组，已自动刷新标红。`);
         syncApply();
       });
     });
@@ -686,13 +762,16 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       if (!data || !Array.isArray(data.queue)) throw new Error('invalid');
       const queue = data.queue
-        .map((x) => ({
-          id: x.id || uid(),
-          type: x.type || '',
-          keyword: String(x.keyword || ''),
-          site: x.site || '',
-        }))
-        .filter((x) => x.keyword);
+        .map((x) => {
+          let kws = Array.isArray(x.keywords)
+            ? x.keywords
+            : x.keyword != null
+            ? [String(x.keyword)]
+            : [];
+          kws = kws.map((s) => String(s).trim()).filter(Boolean);
+          return { id: x.id || uid(), type: x.type || '', keywords: kws, site: x.site || '' };
+        })
+        .filter((x) => x.keywords.length);
       const mode = data.mode || 'both';
       const matchMode = data.matchMode || 'fuzzy';
       await storageSet({
@@ -701,7 +780,7 @@ document.addEventListener('DOMContentLoaded', () => {
         stats: data.stats || {},
         mode: mode,
         matchMode: matchMode,
-        keywords: queue.filter((x) => !x.site || x.site === currentOrigin).map((x) => x.keyword),
+        keywords: queue.filter((x) => !x.site || x.site === currentOrigin).flatMap((x) => x.keywords || []),
         enabled: data.enabled !== false,
       });
       const modeRadio = document.querySelector(`input[name="mode"][value="${mode}"]`);

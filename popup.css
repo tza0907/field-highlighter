@@ -183,6 +183,27 @@ body {
 .qdef-kw {
   color: #e53935;
   font-weight: 600;
+  margin-right: 4px;
+  white-space: nowrap;
+}
+.qdef-kw-empty {
+  color: #bbb;
+  font-weight: 400;
+  font-style: italic;
+  margin-right: 4px;
+}
+.qkw-del {
+  border: none;
+  background: none;
+  color: #e53935;
+  font-size: 11px;
+  cursor: pointer;
+  padding: 0 0 0 2px;
+  line-height: 1;
+  opacity: 0.45;
+}
+.qkw-del:hover {
+  opacity: 1;
 }
 .qdel {
   border: none;

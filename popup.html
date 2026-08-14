@@ -19,7 +19,7 @@
 
       <!-- 队列定义区：类型 + 关键词 -->
       <div class="queuetools">
-        <label class="lbl">字段队列（类型 + 关键词，逐条添加）</label>
+        <label class="lbl">字段队列（类型 + 关键词，同一类型可添加多个关键词）</label>
         <select id="siteFilter" class="sitefilter" title="按站点筛选显示">
           <option value="all">显示：全部站点</option>
           <option value="current">显示：仅当前站点</option>
@@ -27,7 +27,7 @@
       </div>
       <div class="addrow">
         <input id="typeInput" type="text" placeholder="类型，如：外派类" />
-        <input id="kwInput" type="text" placeholder="关键词，如：驻外" />
+        <input id="kwInput" type="text" placeholder="关键词，如：驻外；多个用逗号分隔" />
         <button id="addBtn" class="btn primary small">添加</button>
       </div>
       <label class="siteonly">

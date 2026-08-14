@@ -23,7 +23,8 @@ function makeEl(tag) {
       (this._listeners[ev] = this._listeners[ev] || []).push(cb);
     },
     click() {
-      (this._listeners.click || []).forEach((cb) => cb({ target: this }));
+      const ev = { target: this, stopPropagation() {}, preventDefault() {} };
+      (this._listeners.click || []).forEach((cb) => cb(ev));
     },
     setAttribute() {},
     focus() {},
@@ -91,6 +92,7 @@ const store = {
   queue: [
     { id: 'a', type: '外派类', keyword: '驻外', site: '' },
     { id: 'b', type: '合规类', keyword: '劳动法', site: 'https://example.com' },
+    { id: 'c', type: '福利类', keywords: ['住房补贴', '餐补', '交通补贴'], site: '' },
   ],
   captured: [{ key: '劳动法', value: '35' }],
   stats: {
@@ -149,32 +151,65 @@ setTimeout(() => {
   byId.queue.children.forEach((row, i) => console.log(`  行${i + 1}:`, row.textContent));
   console.log('--- 状态栏 ---');
   console.log('status:', byId.status.textContent || '(空)');
-  const pass = q.children.length === 2 && byId.queue.children.length === 1;
+  const pass = q.children.length === 3 && byId.queue.children.length === 1;
   console.log(pass ? 'PASS: 存储的字段已显示' : 'FAIL: 存储的字段没有显示');
 
-  // --- 每日统计渲染 ---
+  // --- 每日统计渲染（提前计算，供后续断言复用）---
   const sb = byId.statsBox;
   console.log('--- 每日统计渲染 ---');
   sb.children.forEach((row, i) => console.log(`  行${i + 1}:`, row.textContent));
   const statsPass = sb.children.length === 1 && sb.children[0].textContent.includes('2026-08-09');
   console.log(statsPass ? 'PASS: 每日统计已显示' : 'FAIL: 每日统计未显示');
 
-  // --- 行内编辑测试：点第一行的 ✎ → 改关键词 → ✓ 保存 ---
-  const row0 = q.children[0];
-  const rightSpan = row0.children[1];
-  const editBtn = rightSpan.children.find((c) => c.textContent === '✎');
-  editBtn.click();
-  // 编辑态：children = [类型input, 关键词input, ✓, ×]
-  const kwInput = row0.children[1];
-  kwInput.value = '驻外（已改）';
-  const saveBtn = row0.children[2];
-  saveBtn.click();
-  setTimeout(() => {
-    const updated = store.queue.find((x) => x.id === 'a');
-    const editPass = updated && updated.keyword === '驻外（已改）';
-    console.log('--- 行内编辑 ---');
-    console.log('编辑后存储的关键词:', updated && updated.keyword);
-    console.log(editPass ? 'PASS: 行内修改已写入存储' : 'FAIL: 行内修改未生效');
-    process.exit(pass && editPass && statsPass ? 0 : 1);
-  }, 100);
+  // --- 多关键词渲染：福利类应展开 3 个关键词 chip ---
+  const welfareRow = q.children.find((row) => row.textContent.includes('福利类'));
+  const kws = ['住房补贴', '餐补', '交通补贴'];
+  const multiPass = !!welfareRow && kws.every((kw) => welfareRow.textContent.includes(kw));
+  console.log('--- 多关键词渲染 ---');
+  console.log('福利类行文本:', welfareRow && welfareRow.textContent);
+  console.log(multiPass ? 'PASS: 一条类型可展开多个关键词' : 'FAIL: 多关键词未展开');
+
+  // --- 单关键词删除：点福利类第一个 chip 的 × 删除一个关键词 ---
+  let delPass = false;
+  let chip, delBtn;
+  if (welfareRow) {
+    chip = welfareRow.children[0].children.find((c) => c.className === 'qdef-kw');
+    delBtn = chip && chip.children.find((c) => c.className === 'qkw-del');
+  }
+  if (delBtn) {
+    delBtn.click();
+    setTimeout(() => {
+      const rec = store.queue.find((x) => x.id === 'c');
+      delPass = rec && rec.keywords.length === 2;
+      console.log('--- 单关键词删除 ---');
+      console.log('删除后 keywords:', JSON.stringify(rec && rec.keywords));
+      console.log(delPass ? 'PASS: 单关键词删除生效' : 'FAIL: 单关键词删除未生效');
+      runEditTest(pass, multiPass, delPass, statsPass);
+    }, 120);
+  } else {
+    console.log('FAIL: 未找到单关键词删除按钮');
+    runEditTest(pass, multiPass, false, statsPass);
+  }
+
+  function runEditTest(p, m, d, s) {
+    // --- 行内编辑测试：点第一行的 ✎ → 改类型名 → ✓ 保存 ---
+    const q2 = byId.queueList;
+    const row0 = q2.children[0];
+    const rightSpan = row0.children[1];
+    const editBtn = rightSpan.children.find((c) => c.textContent === '✎');
+    editBtn.click();
+    // 编辑态：children = [类型input, ✓, ×]
+    const typeInput = row0.children[0];
+    typeInput.value = '外派类（已改）';
+    const saveBtn = row0.children[1];
+    saveBtn.click();
+    setTimeout(() => {
+      const updated = store.queue.find((x) => x.id === 'a');
+      const editPass = updated && updated.type === '外派类（已改）';
+      console.log('--- 行内编辑 ---');
+      console.log('编辑后存储的类型:', updated && updated.type);
+      console.log(editPass ? 'PASS: 行内修改已写入存储' : 'FAIL: 行内修改未生效');
+      process.exit(p && m && d && editPass && s ? 0 : 1);
+    }, 100);
+  }
 }, 200);
