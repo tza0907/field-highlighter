@@ -4,7 +4,7 @@
 // 快捷键 Ctrl+Shift+H：切换标红总开关
 chrome.commands.onCommand.addListener(async (command) => {
   if (command !== 'toggle-highlight') return;
-  const r = await chrome.storage.local.get(['enabled', 'keywords', 'mode', 'matchMode']);
+  const r = await chrome.storage.local.get(['enabled', 'applyItems', 'keywords', 'mode', 'matchMode']);
   const next = !r.enabled;
   await chrome.storage.local.set({ enabled: next });
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -14,6 +14,7 @@ chrome.commands.onCommand.addListener(async (command) => {
         type: 'apply',
         enabled: next,
         mode: r.mode || 'both',
+        items: r.applyItems || undefined,
         keywords: r.keywords || [],
         matchMode: r.matchMode || 'fuzzy',
       })

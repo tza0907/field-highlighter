@@ -170,6 +170,35 @@ function saveQueue(q, cb) {
   safeSet({ queue: q }, cb);
 }
 
+// ---------- 颜色 ----------
+const DEFAULT_COLOR = '#e53935';
+function normalizeColor(c) {
+  return typeof c === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(c) ? c : DEFAULT_COLOR;
+}
+// 当前站点生效的队列项（带颜色），每个条目展开为 {keywords:[...], color}
+function queueItems(cb) {
+  loadQueue((q) => {
+    const list = q
+      .filter((x) => !x.site || x.site === currentOrigin)
+      .map((x) => {
+        const kws = Array.isArray(x.keywords)
+          ? x.keywords
+          : x.keyword != null
+          ? [x.keyword]
+          : [];
+        return {
+          keywords: kws.map((s) => String(s).trim()).filter(Boolean),
+          color: normalizeColor(x.color),
+        };
+      })
+      .filter((x) => x.keywords.length);
+    cb(list);
+  });
+}
+function flatKeywords(items) {
+  return items.reduce((a, it) => a.concat(it.keywords), []).filter(Boolean);
+}
+
 // 从 CSV 提取队列：识别「关键词/keyword/字段」列与「类型/备注/type」列。
 // 同一「类型」的多行会自动合并为多个关键词（keywords 数组）。
 function csvToQueue(text) {
@@ -178,6 +207,7 @@ function csvToQueue(text) {
   const header = rows[0].map((h) => String(h).trim().toLowerCase());
   let kwIdx = header.findIndex((h) => ['关键词', 'keyword', '字段', 'field'].includes(h));
   const typeIdx = header.findIndex((h) => ['类型', '备注', 'type', 'category'].includes(h));
+  const colorIdx = header.findIndex((h) => ['颜色', '配色', 'color', 'colour'].includes(h));
   const hasHeader = kwIdx >= 0;
   const data = hasHeader ? rows.slice(1) : rows;
   if (kwIdx < 0) kwIdx = 0;
@@ -186,32 +216,17 @@ function csvToQueue(text) {
     const kw = (r[kwIdx] || '').trim();
     if (!kw) return;
     const type = typeIdx >= 0 ? (r[typeIdx] || '').trim() : '';
+    const rowColor = colorIdx >= 0 ? (r[colorIdx] || '').trim() : '';
     const key = type + '@@@' + '';
-    if (!groups.has(key)) groups.set(key, { id: uid(), type: type, keywords: [], site: '' });
+    if (!groups.has(key)) groups.set(key, { id: uid(), type: type, keywords: [], site: '', color: '' });
     const g = groups.get(key);
+    if (rowColor) g.color = normalizeColor(rowColor);
     if (!g.keywords.includes(kw)) g.keywords.push(kw);
   });
-  return [...groups.values()];
+  return [...groups.values()].map((g) => Object.assign({}, g, { color: g.color || DEFAULT_COLOR }));
 }
 
-// 当前站点生效的关键词（site 为空 = 全部站点）。
-// 一个「类型」可含多个关键词，这里把每条目的 keywords 数组全部展开。
-function queueKeywords(cb) {
-  loadQueue((q) => {
-    const list = [];
-    q.filter((x) => !x.site || x.site === currentOrigin).forEach((x) => {
-      const kws = Array.isArray(x.keywords)
-        ? x.keywords
-        : x.keyword != null
-        ? [x.keyword]
-        : [];
-      kws.forEach((kw) => {
-        if (kw) list.push(String(kw).trim());
-      });
-    });
-    cb(list.filter(Boolean));
-  });
-}
+// 当前站点生效的队列项（带颜色）由 queueItems 提供；flatKeywords 可展开为关键词列表。
 
 function renderQueueList() {
   const filter = (document.getElementById('siteFilter') || {}).value || 'all';
@@ -231,6 +246,21 @@ function renderQueueList() {
       div.className = 'qdef';
       const left = document.createElement('span');
       left.className = 'qdef-text';
+      const sw = document.createElement('input');
+      sw.type = 'color';
+      sw.className = 'qcolor';
+      sw.value = normalizeColor(item.color);
+      sw.title = '队列颜色（标红时该队列用此颜色标识）';
+      sw.addEventListener('input', () => {
+        const c = sw.value;
+        loadQueue((arr) => {
+          const it = arr.find((x) => x.id === item.id);
+          if (!it) return;
+          it.color = c;
+          saveQueue(arr, () => syncApply());
+        });
+      });
+      left.appendChild(sw);
       const t = document.createElement('b');
       t.textContent = item.type || '(未分类)';
       left.append(t, document.createTextNode('：'));
@@ -505,12 +535,13 @@ function getMatchMode() {
 // 队列变动后自动同步刷新页面标红（尊重总开关）
 async function syncApply() {
   chrome.storage.local.get(['enabled'], (r) => {
-    queueKeywords(async (list) => {
+    queueItems(async (items) => {
+      const list = flatKeywords(items);
       const mode = getMode();
       const matchMode = getMatchMode();
       const on = !!r.enabled && list.length > 0;
-      await storageSet({ keywords: list, mode: mode, matchMode: matchMode, enabled: !!r.enabled });
-      const resp = await sendToActiveTab({ type: 'apply', enabled: on, mode: mode, keywords: list, matchMode: matchMode });
+      await storageSet({ applyItems: items, keywords: list, mode: mode, matchMode: matchMode, enabled: !!r.enabled });
+      const resp = await sendToActiveTab({ type: 'apply', enabled: on, mode: mode, items: items, matchMode: matchMode });
       if (resp && resp.fields) renderFields(resp.fields);
       if (resp && !on) renderFields([]);
     });
@@ -552,7 +583,8 @@ document.addEventListener('DOMContentLoaded', () => {
       masterSwitch.checked = r.enabled !== false;
     });
     // 打开时自动扫描本页字段
-    queueKeywords(async (list) => {
+    queueItems(async (items) => {
+      const list = flatKeywords(items);
       if (!list.length) return;
       const resp = await sendToActiveTab({ type: 'scan', keywords: list, mode: getMode(), matchMode: getMatchMode() });
       if (resp && resp.fields) renderFields(resp.fields);
@@ -579,6 +611,7 @@ document.addEventListener('DOMContentLoaded', () => {
       .map((s) => s.trim())
       .filter(Boolean);
     const site = document.getElementById('siteOnly').checked ? currentOrigin : '';
+    const color = normalizeColor(document.getElementById('colorInput').value);
     if (!parts.length) {
       setStatus('请先输入关键词（多个可用逗号、顿号或分号分隔）。');
       return;
@@ -597,7 +630,7 @@ document.addEventListener('DOMContentLoaded', () => {
           group.keywords.push(kw);
         });
       } else {
-        q.push({ id: uid(), type: type, keywords: parts.slice(), site: site });
+        q.push({ id: uid(), type: type, keywords: parts.slice(), site: site, color: color });
       }
       saveQueue(q, () => {
         typeInput.value = '';
@@ -615,7 +648,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 扫描字段（只看不标）
   document.getElementById('scan').addEventListener('click', () => {
-    queueKeywords(async (list) => {
+    queueItems(async (items) => {
+      const list = flatKeywords(items);
       if (!list.length) {
         setStatus('请先在队列里添加关键词。');
         return;
@@ -630,16 +664,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 标红
   document.getElementById('apply').addEventListener('click', () => {
-    queueKeywords(async (list) => {
+    queueItems(async (items) => {
+      const list = flatKeywords(items);
       if (!list.length) {
         setStatus('请先在队列里添加关键词。');
         return;
       }
       const mode = getMode();
       const matchMode = getMatchMode();
-      await storageSet({ keywords: list, mode: mode, matchMode: matchMode, enabled: true });
+      await storageSet({ applyItems: items, keywords: list, mode: mode, matchMode: matchMode, enabled: true });
       masterSwitch.checked = true;
-      const resp = await sendToActiveTab({ type: 'apply', enabled: true, mode: mode, keywords: list, matchMode: matchMode });
+      const resp = await sendToActiveTab({ type: 'apply', enabled: true, mode: mode, items: items, matchMode: matchMode });
       if (resp) {
         if (resp.fields) renderFields(resp.fields);
         setStatus(`已对 ${list.length} 个关键词标红（仅视觉标记，不影响提交）。`);
@@ -658,7 +693,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 下载模板
   document.getElementById('download').addEventListener('click', () => {
-    const csv = '关键词,类型\r\n手机号,身份类\r\n驻外,外派类\r\n劳动法,合规类\r\n';
+    const csv = '关键词,类型,颜色\r\n手机号,身份类,#e53935\r\n驻外,外派类,#fb8c00\r\n劳动法,合规类,#1e88e5\r\n';
     downloadBlob(csv, '字段标红-模板.csv');
     setStatus('模板已下载：字段标红-模板.csv');
   });
@@ -702,6 +737,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!merged.includes(kw)) merged.push(kw);
           });
           existing.keywords = merged;
+          if (it.color) existing.color = it.color;
         } else {
           byKey.set(key, it);
           q.push(it);
@@ -769,7 +805,13 @@ document.addEventListener('DOMContentLoaded', () => {
             ? [String(x.keyword)]
             : [];
           kws = kws.map((s) => String(s).trim()).filter(Boolean);
-          return { id: x.id || uid(), type: x.type || '', keywords: kws, site: x.site || '' };
+          return {
+            id: x.id || uid(),
+            type: x.type || '',
+            keywords: kws,
+            site: x.site || '',
+            color: normalizeColor(x.color),
+          };
         })
         .filter((x) => x.keywords.length);
       const mode = data.mode || 'both';
@@ -801,7 +843,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 提取字段值 → 采集队列（同名更新最新值）
   document.getElementById('extract').addEventListener('click', () => {
-    queueKeywords(async (list) => {
+    queueItems(async (items) => {
+      const list = flatKeywords(items);
       if (!list.length) {
         setStatus('请先在队列里添加关键词。');
         return;

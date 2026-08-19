@@ -134,12 +134,12 @@ body {
   margin-bottom: 6px;
 }
 
-/* 添加行：类型 + 关键词 + 按钮 */
+/* 添加行：颜色 + 类型 + 关键词 + 按钮 */
 .addrow {
   display: flex;
   gap: 6px;
 }
-.addrow input {
+.addrow input[type="text"] {
   flex: 1;
   min-width: 0;
   border: 1px solid #ddd;
@@ -148,8 +148,18 @@ body {
   font-size: 13px;
   outline: none;
 }
-.addrow input:focus {
+.addrow input[type="text"]:focus {
   border-color: #e53935;
+}
+.addrow .colorpick {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  padding: 2px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
 }
 .btn.small {
   flex: 0 0 auto;
@@ -179,6 +189,31 @@ body {
 }
 .qdef-text {
   word-break: break-all;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+/* 定义队列的颜色色块（点击可改色） */
+.qcolor {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  padding: 0;
+  cursor: pointer;
+  background: none;
+}
+.qcolor::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.qcolor::-webkit-color-swatch {
+  border: none;
+  border-radius: 3px;
+}
+.qcolor::-moz-color-swatch {
+  border: none;
+  border-radius: 3px;
 }
 .qdef-kw {
   color: #e53935;

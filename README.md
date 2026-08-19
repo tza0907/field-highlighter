@@ -25,6 +25,7 @@
 
 - **字段识别范围全**：原生表单（`input/textarea/select`）、ARIA 角色控件（`combobox/searchbox/switch/spinbutton…`）、`contenteditable`、`iframe` 内字段、Shadow DOM 内的字段，都能识别并标红。
 - **队列化词库**：按「类型 + 关键词」添加，一条类型可挂多个关键词（同类型自动合并，支持逗号、顿号、分号批量输入），每个关键词可单独删除。支持行内编辑、CSV 批量导入导出。
+- **每个队列自定义颜色**：为每个类型设置专属颜色，标红时不同队列用不同颜色区分（表单描边 + 文本高亮按色分组），便于一眼分辨命中来源。队列列表左侧色板点选即改，立即生效。
 - **三档匹配**：模糊（包含）/ 整词（带 CJK 边界，避免「卡」命中「卡车」）/ 正则（高级）。
 - **零 DOM 修改**：表单只加一个 CSS 样式类；文本高亮用浏览器原生 **CSS Custom Highlight API**（纯渲染层），**不影响提交、复制、另存**。
 - **动态内容**：基于 `MutationObserver` 增量扫描，页面刷新、点「同意」后换下一条内容都会自动重新标红。
@@ -164,6 +165,7 @@ node tests/test-popup-smoke.js
 
 - **Wide field coverage**: native form controls (`input/textarea/select`), ARIA role widgets (`combobox/searchbox/switch/spinbutton…`), `contenteditable`, fields inside `iframe`s, and fields inside Shadow DOM — all recognized and highlighted.
 - **Queue-based keyword library**: add entries by "type + keyword"; one type can hold multiple keywords (same type auto-merges, comma/、/； separated batch input supported), and each keyword can be removed individually. Inline edit and CSV bulk import/export.
+- **Per-queue custom color**: give each type its own color; matching hits are tinted by queue color (form outline + text highlight grouped by color) so you can tell sources apart at a glance. Pick the color from the swatch next to each queue row — it applies instantly.
 - **Three matching modes**: fuzzy (contains) / whole-word (with CJK boundaries, so "卡" won't match "卡车") / regex (advanced).
 - **Zero DOM mutation**: forms only receive a CSS class; text highlighting uses the native **CSS Custom Highlight API** (render-layer only) — does **not** affect submit, copy, or save.
 - **Dynamic content**: incremental scanning via `MutationObserver`; page refresh or clicking "Approve" to load the next item re-highlights automatically.
@@ -252,7 +254,7 @@ python bookmarklet/_gen_bookmarklet_page.py
 # Regenerate icons (usually not needed)
 python icons/_gen_icons.py
 
-# Run the popup smoke test (queue render / inline edit / daily stats)
+# Run the popup smoke test (queue render / inline edit / daily stats / color swatch)
 node tests/test-popup-smoke.js
 ```
 

@@ -90,9 +90,9 @@ global.document = {
 
 const store = {
   queue: [
-    { id: 'a', type: '外派类', keyword: '驻外', site: '' },
-    { id: 'b', type: '合规类', keyword: '劳动法', site: 'https://example.com' },
-    { id: 'c', type: '福利类', keywords: ['住房补贴', '餐补', '交通补贴'], site: '' },
+    { id: 'a', type: '外派类', keyword: '驻外', site: '', color: '#e53935' },
+    { id: 'b', type: '合规类', keyword: '劳动法', site: 'https://example.com', color: '#1e88e5' },
+    { id: 'c', type: '福利类', keywords: ['住房补贴', '餐补', '交通补贴'], site: '', color: '#fb8c00' },
   ],
   captured: [{ key: '劳动法', value: '35' }],
   stats: {
@@ -169,6 +169,28 @@ setTimeout(() => {
   console.log('福利类行文本:', welfareRow && welfareRow.textContent);
   console.log(multiPass ? 'PASS: 一条类型可展开多个关键词' : 'FAIL: 多关键词未展开');
 
+  // --- 自定义颜色：队列应渲染颜色色板，值与存储一致；改色写入存储 ---
+  let colorPass = false;
+  let colorChangePass = false;
+  if (welfareRow) {
+    const left = welfareRow.children[0];
+    const swatch = left.children.find((c) => c.className === 'qcolor');
+    colorPass = !!swatch && swatch.value === '#fb8c00';
+    console.log('--- 自定义颜色 ---');
+    console.log('福利类色板值:', swatch && swatch.value);
+    if (swatch) {
+      swatch.value = '#00aa00';
+      const l = swatch._listeners.input;
+      if (l && l.length) {
+        l[0]({ target: swatch });
+        const rec = store.queue.find((x) => x.id === 'c');
+        colorChangePass = rec && rec.color === '#00aa00';
+      }
+    }
+    console.log(colorPass ? 'PASS: 队列渲染颜色色板且值正确' : 'FAIL: 颜色色板渲染异常');
+    console.log(colorChangePass ? 'PASS: 改色已写入存储' : 'FAIL: 改色未写入存储');
+  }
+
   // --- 单关键词删除：点福利类第一个 chip 的 × 删除一个关键词 ---
   let delPass = false;
   let chip, delBtn;
@@ -184,14 +206,14 @@ setTimeout(() => {
       console.log('--- 单关键词删除 ---');
       console.log('删除后 keywords:', JSON.stringify(rec && rec.keywords));
       console.log(delPass ? 'PASS: 单关键词删除生效' : 'FAIL: 单关键词删除未生效');
-      runEditTest(pass, multiPass, delPass, statsPass);
+      runEditTest(pass, multiPass, delPass, colorPass, colorChangePass, statsPass);
     }, 120);
   } else {
     console.log('FAIL: 未找到单关键词删除按钮');
-    runEditTest(pass, multiPass, false, statsPass);
+    runEditTest(pass, multiPass, false, colorPass, colorChangePass, statsPass);
   }
 
-  function runEditTest(p, m, d, s) {
+  function runEditTest(p, m, d, c, c2, s) {
     // --- 行内编辑测试：点第一行的 ✎ → 改类型名 → ✓ 保存 ---
     const q2 = byId.queueList;
     const row0 = q2.children[0];
@@ -209,7 +231,7 @@ setTimeout(() => {
       console.log('--- 行内编辑 ---');
       console.log('编辑后存储的类型:', updated && updated.type);
       console.log(editPass ? 'PASS: 行内修改已写入存储' : 'FAIL: 行内修改未生效');
-      process.exit(p && m && d && editPass && s ? 0 : 1);
+      process.exit(p && m && d && c && c2 && editPass && s ? 0 : 1);
     }, 100);
   }
 }, 200);
