@@ -214,23 +214,31 @@ setTimeout(() => {
   }
 
   function runEditTest(p, m, d, c, c2, s) {
-    // --- 行内编辑测试：点第一行的 ✎ → 改类型名 → ✓ 保存 ---
+    // --- 行内编辑测试：点第一行的 ✎ → 改类型/关键词/颜色 → ✓ 保存 ---
     const q2 = byId.queueList;
     const row0 = q2.children[0];
     const rightSpan = row0.children[1];
     const editBtn = rightSpan.children.find((c) => c.textContent === '✎');
     editBtn.click();
-    // 编辑态：children = [类型input, ✓, ×]
+    // 编辑态：children = [类型input, 关键词input, 颜色input, ✓, ×]
     const typeInput = row0.children[0];
+    const kwInput = row0.children[1];
+    const colorInput = row0.children[2];
     typeInput.value = '外派类（已改）';
-    const saveBtn = row0.children[1];
+    kwInput.value = '驻外，出差';
+    colorInput.value = '#00aa00';
+    const saveBtn = row0.children.find((el) => el.textContent === '✓');
     saveBtn.click();
     setTimeout(() => {
       const updated = store.queue.find((x) => x.id === 'a');
-      const editPass = updated && updated.type === '外派类（已改）';
-      console.log('--- 行内编辑 ---');
-      console.log('编辑后存储的类型:', updated && updated.type);
-      console.log(editPass ? 'PASS: 行内修改已写入存储' : 'FAIL: 行内修改未生效');
+      const editPass =
+        updated &&
+        updated.type === '外派类（已改）' &&
+        updated.keywords.join(',') === '驻外,出差' &&
+        updated.color === '#00aa00';
+      console.log('--- 行内编辑（类型+关键词+颜色） ---');
+      console.log('  类型:', updated && updated.type, '| 关键词:', updated && JSON.stringify(updated.keywords), '| 颜色:', updated && updated.color);
+      console.log(editPass ? 'PASS: 行内修改（类型/关键词/颜色）已写入存储' : 'FAIL: 行内修改未生效');
       process.exit(p && m && d && c && c2 && editPass && s ? 0 : 1);
     }, 100);
   }

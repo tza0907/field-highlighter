@@ -349,24 +349,45 @@ function renderEditRow(div, item) {
   t.className = 'qedit-input';
   t.value = item.type || '';
   t.placeholder = '类型';
+  const k = document.createElement('input');
+  k.className = 'qedit-input';
+  k.value = (Array.isArray(item.keywords)
+    ? item.keywords
+    : item.keyword != null
+    ? [String(item.keyword)]
+    : []
+  ).join('，');
+  k.placeholder = '关键词（多个用逗号 / 顿号分隔）';
+  const c = document.createElement('input');
+  c.type = 'color';
+  c.className = 'qedit-color';
+  c.value = normalizeColor(item.color);
+  c.title = '队列颜色';
   const save = document.createElement('button');
   save.className = 'qedit';
   save.textContent = '✓';
-  save.title = '保存类型名';
+  save.title = '保存';
   const cancel = document.createElement('button');
   cancel.className = 'qdel';
   cancel.textContent = '×';
   cancel.title = '取消';
   function doSave() {
     const nt = t.value.trim();
+    const kws = k.value
+      .split(/[,\n，、;；]/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const col = normalizeColor(c.value);
     loadQueue((arr) => {
       const it = arr.find((x) => x.id === item.id);
       if (!it) return;
       it.type = nt;
+      it.keywords = kws;
+      it.color = col;
       saveQueue(arr, () => {
         renderQueueList();
         syncApply();
-        setStatus('类型已改为：' + (nt || '(未分类)'));
+        setStatus(`已保存：${nt || '(未分类)'}：${kws.join('、')}`);
       });
     });
   }
@@ -375,7 +396,10 @@ function renderEditRow(div, item) {
   t.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') doSave();
   });
-  div.append(t, save, cancel);
+  k.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') doSave();
+  });
+  div.append(t, k, c, save, cancel);
   t.focus();
 }
 

@@ -127,6 +127,17 @@ body {
   font-size: 12px;
   outline: none;
 }
+/* 编辑态的颜色选择器 */
+.qedit-color {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  padding: 2px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
 .lbl {
   display: block;
   font-size: 12px;
