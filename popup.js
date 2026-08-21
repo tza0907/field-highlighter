@@ -175,6 +175,11 @@ const DEFAULT_COLOR = '#e53935';
 function normalizeColor(c) {
   return typeof c === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(c) ? c : DEFAULT_COLOR;
 }
+// 生成一个随机的十六进制颜色（用于“随机颜色”按钮）
+function randomColor() {
+  const h = Math.floor(Math.random() * 0xffffff);
+  return '#' + h.toString(16).padStart(6, '0');
+}
 // 当前站点生效的队列项（带颜色），每个条目展开为 {keywords:[...], color}
 function queueItems(cb) {
   loadQueue((q) => {
@@ -363,6 +368,14 @@ function renderEditRow(div, item) {
   c.className = 'qedit-color';
   c.value = normalizeColor(item.color);
   c.title = '队列颜色';
+  const rc = document.createElement('button');
+  rc.type = 'button';
+  rc.className = 'qdel';
+  rc.textContent = '🎲';
+  rc.title = '随机颜色';
+  rc.addEventListener('click', () => {
+    c.value = randomColor();
+  });
   const save = document.createElement('button');
   save.className = 'qedit';
   save.textContent = '✓';
@@ -399,7 +412,7 @@ function renderEditRow(div, item) {
   k.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') doSave();
   });
-  div.append(t, k, c, save, cancel);
+  div.append(t, k, c, rc, save, cancel);
   t.focus();
 }
 
@@ -429,47 +442,6 @@ function renderFields(list) {
     kw.textContent = '命中：' + f.keyword;
     div.append(name, kind, kw);
     box.appendChild(div);
-  });
-}
-
-// ---------- 每日统计 ----------
-function loadStats(cb) {
-  chrome.storage.local.get(['stats'], (r) => {
-    cb(r.stats || {});
-  });
-}
-
-function renderStats() {
-  loadStats((stats) => {
-    const box = document.getElementById('statsBox');
-    if (!box) return;
-    box.innerHTML = '';
-    const days = Object.keys(stats).sort().reverse();
-    if (!days.length) {
-      const e = document.createElement('div');
-      e.className = 'empty';
-      e.textContent = '暂无统计，标红后自动按天记录。';
-      box.appendChild(e);
-      return;
-    }
-    days.slice(0, 14).forEach((day) => {
-      const rec = stats[day];
-      const div = document.createElement('div');
-      div.className = 'sitem';
-      const head = document.createElement('div');
-      head.className = 'shead';
-      head.textContent =
-        day + '　标红 ' + (rec.applies || 0) + ' 次｜命中 ' + ((rec.fields || 0) + (rec.texts || 0)) + ' 次';
-      const detail = document.createElement('div');
-      detail.className = 'sdetail';
-      detail.textContent = Object.keys(rec.hits || {})
-        .sort((a, b) => rec.hits[b] - rec.hits[a])
-        .map((k) => k + '×' + rec.hits[k])
-        .join('、');
-      div.append(head);
-      if (detail.textContent) div.append(detail);
-      box.appendChild(div);
-    });
   });
 }
 
@@ -579,11 +551,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const addBtn = document.getElementById('addBtn');
   const masterSwitch = document.getElementById('masterSwitch');
 
-  // 第一步：先把已存储的队列/采集/统计渲染出来，
+  // 第一步：先把已存储的队列/采集渲染出来，
   // 即使后续异步初始化异常，已存字段也一定可见。
   renderQueueList();
   renderCaptured();
-  renderStats();
 
   // 第二步：异步初始化（独立 try，出错不影响上面的渲染）
   (async () => {
@@ -669,6 +640,15 @@ document.addEventListener('DOMContentLoaded', () => {
   kwInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') addEntry();
   });
+
+  // 随机颜色：给“添加框”的队列颜色随机赋一个值
+  const randomColorBtn = document.getElementById('randomColor');
+  if (randomColorBtn) {
+    randomColorBtn.addEventListener('click', () => {
+      const ci = document.getElementById('colorInput');
+      if (ci) ci.value = randomColor();
+    });
+  }
 
   // 扫描字段（只看不标）
   document.getElementById('scan').addEventListener('click', () => {
@@ -785,7 +765,6 @@ document.addEventListener('DOMContentLoaded', () => {
         exportedAt: new Date().toISOString(),
         queue: Array.isArray(all.queue) ? all.queue : [],
         captured: Array.isArray(all.captured) ? all.captured : [],
-        stats: all.stats || {},
         mode: all.mode || 'both',
         matchMode: all.matchMode || 'fuzzy',
         enabled: !!all.enabled,
@@ -843,7 +822,6 @@ document.addEventListener('DOMContentLoaded', () => {
       await storageSet({
         queue: queue,
         captured: Array.isArray(data.captured) ? data.captured : [],
-        stats: data.stats || {},
         mode: mode,
         matchMode: matchMode,
         keywords: queue.filter((x) => !x.site || x.site === currentOrigin).flatMap((x) => x.keywords || []),
@@ -856,7 +834,6 @@ document.addEventListener('DOMContentLoaded', () => {
       masterSwitch.checked = data.enabled !== false;
       renderQueueList();
       renderCaptured();
-      renderStats();
       await syncApply();
       setStatus(`配置已恢复：队列 ${queue.length} 条，已自动刷新标红。`);
     } catch (err) {
@@ -904,37 +881,6 @@ document.addEventListener('DOMContentLoaded', () => {
     chrome.storage.local.set({ captured: [] }, () => {
       renderCaptured();
       setStatus('已清空采集队列。');
-    });
-  });
-
-  // 导出每日统计 CSV
-  document.getElementById('exportStats').addEventListener('click', () => {
-    loadStats((stats) => {
-      const days = Object.keys(stats).sort();
-      if (!days.length) {
-        setStatus('暂无统计可导出。');
-        return;
-      }
-      const rows = [['日期', '标红次数', '字段命中', '文本命中', '关键词明细']];
-      days.forEach((day) => {
-        const rec = stats[day];
-        const hits = Object.keys(rec.hits || {})
-          .sort((a, b) => rec.hits[b] - rec.hits[a])
-          .map((k) => k + '×' + rec.hits[k])
-          .join('；');
-        rows.push([day, rec.applies || 0, rec.fields || 0, rec.texts || 0, hits]);
-      });
-      const csv = rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
-      downloadBlob(csv, '字段标红-每日统计.csv');
-      setStatus('已导出：字段标红-每日统计.csv');
-    });
-  });
-
-  // 清空统计
-  document.getElementById('clearStats').addEventListener('click', () => {
-    chrome.storage.local.set({ stats: {} }, () => {
-      renderStats();
-      setStatus('已清空统计。');
     });
   });
 });

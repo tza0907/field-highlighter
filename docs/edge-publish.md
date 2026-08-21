@@ -119,7 +119,7 @@ zip -r ../chrome-field-highlighter.zip . -x "*.git*" "node_modules/*" "readme_ch
 > - 自动适配动态页面（MutationObserver 增量扫描），刷新/换条也持续标红；
 > - 按站点分别保存队列，互不干扰；
 > - 备份/恢复配置（可选密码加密），方便跨设备迁移；
-> - 每日自动统计标红次数与关键词命中数。
+> - 每个队列可自定义颜色，标红时按颜色区分不同来源。
 > 全部数据仅存于本机，无任何网络请求，适合对隐私/合规要求高的内部审查场景。
 
 **英文详述**
@@ -129,5 +129,5 @@ zip -r ../chrome-field-highlighter.zip . -x "*.git*" "node_modules/*" "readme_ch
 > - Auto-adapts to dynamic pages (MutationObserver incremental scan), keeps highlighting after refresh or content swap;
 > - Per-site queues, isolated from each other;
 > - Backup/restore config (optional password encryption) for cross-device migration;
-> - Daily stats of highlight counts and keyword hits.
+> - Per-queue custom color, so highlights are tinted by source.
 > All data stays on your device with zero network requests — ideal for privacy/compliance-sensitive review workflows.

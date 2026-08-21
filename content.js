@@ -448,37 +448,7 @@ function sendBadge() {
   } catch (e) {}
 }
 
-// ---------- 每日统计（顶层 frame、去重、节流） ----------
 let lastTextByKw = {};
-let lastStatSig = '';
-let lastStatTime = 0;
-
-function maybeRecordStats() {
-  try {
-    if (window.top !== window) return; // iframe 不重复统计
-    const byKw = {};
-    lastMatchedFields.forEach((f) => {
-      byKw[f.keyword] = (byKw[f.keyword] || 0) + 1;
-    });
-    Object.keys(lastTextByKw).forEach((k) => {
-      byKw[k] = (byKw[k] || 0) + lastTextByKw[k];
-    });
-    const total = lastMatchedFields.length + lastTextHits;
-    if (!total) return;
-    const sig = JSON.stringify(byKw);
-    const now = Date.now();
-    if (sig === lastStatSig) return; // 内容没变（如计时器刷新）不重复记
-    if (now - lastStatTime < 1000) return; // 节流
-    lastStatSig = sig;
-    lastStatTime = now;
-    chrome.runtime.sendMessage({
-      type: 'stat',
-      byKw: byKw,
-      fields: lastMatchedFields.length,
-      texts: lastTextHits,
-    });
-  } catch (e) {}
-}
 
 // ---------- 统一入口 ----------
 function apply(config) {
@@ -519,7 +489,6 @@ function apply(config) {
     lastTextByKw = {};
   }
   sendBadge();
-  maybeRecordStats();
   setTimeout(() => {
     applying = false;
   }, 0);
@@ -567,7 +536,6 @@ function incrementalApply(mutations) {
     );
   }
   sendBadge();
-  maybeRecordStats();
   setTimeout(() => {
     applying = false;
   }, 0);

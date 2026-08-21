@@ -25,12 +25,11 @@
 
 - **字段识别范围全**：原生表单（`input/textarea/select`）、ARIA 角色控件（`combobox/searchbox/switch/spinbutton…`）、`contenteditable`、`iframe` 内字段、Shadow DOM 内的字段，都能识别并标红。
 - **队列化词库**：按「类型 + 关键词」添加，一条类型可挂多个关键词（同类型自动合并，支持逗号、顿号、分号批量输入），每个关键词可单独删除。支持行内编辑、CSV 批量导入导出。
-- **每个队列自定义颜色**：为每个类型设置专属颜色，标红时不同队列用不同颜色区分（表单描边 + 文本高亮按色分组），便于一眼分辨命中来源。队列列表左侧色板点选即改，立即生效。
+- **每个队列自定义颜色**：为每个类型设置专属颜色，标红时不同队列用不同颜色区分（表单描边 + 文本高亮按色分组），便于一眼分辨命中来源。队列列表左侧色板点选即改，立即生效；添加框与行内编辑均带「🎲 随机颜色」按钮，一键随机配色。
 - **三档匹配**：模糊（包含）/ 整词（带 CJK 边界，避免「卡」命中「卡车」）/ 正则（高级）。
 - **零 DOM 修改**：表单只加一个 CSS 样式类；文本高亮用浏览器原生 **CSS Custom Highlight API**（纯渲染层），**不影响提交、复制、另存**。
 - **动态内容**：基于 `MutationObserver` 增量扫描，页面刷新、点「同意」后换下一条内容都会自动重新标红。
 - **按站点作用域**：队列可限定「仅当前站点生效」，并支持按站点筛选显示。
-- **每日统计**：按天记录标红次数与每个关键词命中次数，可导出 CSV 留档。
 - **备份 / 恢复**：整体导出 / 导入 JSON 配置（队列 + 采集结果 + 匹配设置），可选密码加密（AES-GCM）。换电脑免重导字段。
 - **总开关 / 快捷键 / 角标**：`Ctrl+Shift+H` 一键切换；扩展图标显示本页匹配数量。
 - **书签版（免安装）**：公司电脑装不了扩展时，用一段 `javascript:` 书签即可，零权限、跨浏览器。
@@ -41,7 +40,7 @@
 
 - **无网络请求**：代码里没有任何 `fetch` / `XMLHttpRequest` / `WebSocket` / `eval`。
 - **无外部权限**：`manifest.json` 仅声明 `storage` / `activeTab` / `sidePanel`，**没有 `host_permissions`**，Chrome 会直接拦截任何外联请求。
-- **数据不出本机**：所有队列、采集结果、统计都保存在 `chrome.storage.local`（扩展版）或 `localStorage`（书签版），上限约 10MB，超限自动裁剪。
+- **数据不出本机**：所有队列、采集结果都保存在 `chrome.storage.local`（扩展版）或 `localStorage`（书签版），上限约 10MB，超限自动裁剪。
 - **词库与代码分离**：标注规则是「数据」，存在用户浏览器；工具本身是「通用引擎」，可公开审计。
 - 详见 [SECURITY.md](./SECURITY.md)。
 
@@ -71,7 +70,7 @@
 3. 在审核页点一下该书签，页面右上角弹出悬浮面板，添加队列 / 导入 CSV 即可标红。
 4. 零安装、零权限，企业管控一般不拦截书签；队列按网站分别记住，数据不出本机。
 
-> 书签版为精简版；统计、多站点队列、备份加密等完整功能请用扩展版。
+> 书签版为精简版；多站点队列、备份加密等完整功能请用扩展版。
 > 源码 `bookmarklet/bookmarklet-src.js` 可直接审查，无任何网络请求。
 
 更详细的使用说明见 [docs/usage.md](./docs/usage.md)。
@@ -83,7 +82,7 @@
 ```
 chrome-field-highlighter/
 ├── manifest.json            # MV3 扩展清单（仓库根目录即「加载已解压」入口）
-├── background.js            # Service Worker：快捷键、角标计数、每日统计落库
+├── background.js            # Service Worker：快捷键、角标计数
 ├── content.js               # 内容脚本：字段采集、标红、增量扫描
 ├── popup.html / .css / .js  # 弹出面板 / 侧边栏 UI
 ├── icons/                   # 扩展图标（icon-16/48/128.png，由 _gen_icons.py 生成）
@@ -114,7 +113,7 @@ python bookmarklet/_gen_bookmarklet_page.py
 # 重新生成图标（一般不需要）
 python icons/_gen_icons.py
 
-# 跑面板冒烟测试（验证队列渲染 / 行内编辑 / 每日统计）
+# 跑面板冒烟测试（验证队列渲染 / 行内编辑 / 随机颜色）
 node tests/test-popup-smoke.js
 ```
 
@@ -138,11 +137,10 @@ node tests/test-popup-smoke.js
 ## 🗺 路线图
 
 - [x] 扩展版 + 书签版（跨浏览器免安装方案）
-- [x] 队列、按站点作用域、每日统计、备份加密
+- [x] 队列、按站点作用域、备份加密
 - [x] **Edge Add-ons 上架指南** — 代码同源近乎零改动；[上架步骤](./docs/edge-publish.md) 与 [隐私声明](./docs/privacy-policy.md) 已就绪（实际上架需你的 Microsoft 账号）
 - [ ] **Safari 适配** — [转换指南](./docs/safari-port.md)（需 macOS + Xcode，核心标红逻辑可复用）
 - [ ] 云同步词库 / 团队协作（商业化高级功能候选；[验证方法](./docs/commercial-validation.md)）
-- [ ] 统计报表可视化导出（高级功能候选）
 
 欢迎通过 Issue 提需求或报 bug，参见 [CONTRIBUTING.md](./CONTRIBUTING.md)。
 
@@ -165,12 +163,11 @@ node tests/test-popup-smoke.js
 
 - **Wide field coverage**: native form controls (`input/textarea/select`), ARIA role widgets (`combobox/searchbox/switch/spinbutton…`), `contenteditable`, fields inside `iframe`s, and fields inside Shadow DOM — all recognized and highlighted.
 - **Queue-based keyword library**: add entries by "type + keyword"; one type can hold multiple keywords (same type auto-merges, comma/、/； separated batch input supported), and each keyword can be removed individually. Inline edit and CSV bulk import/export.
-- **Per-queue custom color**: give each type its own color; matching hits are tinted by queue color (form outline + text highlight grouped by color) so you can tell sources apart at a glance. Pick the color from the swatch next to each queue row — it applies instantly.
+- **Per-queue custom color**: give each type its own color; matching hits are tinted by queue color (form outline + text highlight grouped by color) so you can tell sources apart at a glance. Pick the color from the swatch next to each queue row — it applies instantly. The add box and the inline editor both have a "🎲 random color" button for one-click color picking.
 - **Three matching modes**: fuzzy (contains) / whole-word (with CJK boundaries, so "卡" won't match "卡车") / regex (advanced).
 - **Zero DOM mutation**: forms only receive a CSS class; text highlighting uses the native **CSS Custom Highlight API** (render-layer only) — does **not** affect submit, copy, or save.
 - **Dynamic content**: incremental scanning via `MutationObserver`; page refresh or clicking "Approve" to load the next item re-highlights automatically.
 - **Per-site scope**: queue can be limited to "current site only", with site filtering in the panel.
-- **Daily stats**: records highlight counts and per-keyword hits per day; exportable to CSV.
 - **Backup / restore**: export/import the whole JSON config (queue + captured results + match settings), optional password encryption (AES-GCM). Move to another PC without re-importing fields.
 - **Master switch / shortcut / badge**: `Ctrl+Shift+H` toggles in one key; the toolbar icon shows the match count on the current page.
 - **Bookmarklet (no install)**: when the managed PC can't install extensions, a `javascript:` bookmark works with zero permissions, cross-browser.
@@ -181,7 +178,7 @@ node tests/test-popup-smoke.js
 
 - **No network requests**: no `fetch` / `XMLHttpRequest` / `WebSocket` / `eval` anywhere in the code.
 - **No external permissions**: `manifest.json` only declares `storage` / `activeTab` / `sidePanel`, with **no `host_permissions`**, so Chrome blocks any outbound request.
-- **Data stays on your machine**: all queues, captured results, and stats are kept in `chrome.storage.local` (extension) or `localStorage` (bookmarklet), ~10 MB cap with auto-trim.
+- **Data stays on your machine**: all queues, captured results are kept in `chrome.storage.local` (extension) or `localStorage` (bookmarklet), ~10 MB cap with auto-trim.
 - **Keyword library separated from code**: rules are "data" stored in the user's browser; the tool itself is a generic, auditable engine.
 - See [SECURITY.md](./SECURITY.md).
 
@@ -211,7 +208,7 @@ For managed PCs that block extensions, or Firefox / Safari:
 3. On the review page, click the bookmark; a floating panel appears top-right — add queues / import CSV to highlight.
 4. Zero install, zero permissions; corporate policies rarely block bookmarks; queues are remembered per site, data stays local.
 
-> The bookmarklet is the lite version; full features (stats, multi-site queues, encrypted backup) require the extension.
+> The bookmarklet is the lite version; full features (multi-site queues, encrypted backup) require the extension.
 > Source `bookmarklet/bookmarklet-src.js` is fully auditable, with no network requests.
 
 See [docs/usage.md](./docs/usage.md) for details.
@@ -223,7 +220,7 @@ See [docs/usage.md](./docs/usage.md) for details.
 ```
 chrome-field-highlighter/
 ├── manifest.json            # MV3 extension manifest (repo root = "Load unpacked" entry)
-├── background.js            # Service Worker: shortcut, badge count, daily stats
+├── background.js            # Service Worker: shortcut, badge count
 ├── content.js               # Content script: field collection, highlight, incremental scan
 ├── popup.html / .css / .js  # Popup / side-panel UI
 ├── icons/                   # Extension icons (icon-16/48/128.png, generated by _gen_icons.py)
@@ -254,7 +251,7 @@ python bookmarklet/_gen_bookmarklet_page.py
 # Regenerate icons (usually not needed)
 python icons/_gen_icons.py
 
-# Run the popup smoke test (queue render / inline edit / daily stats / color swatch)
+# Run the popup smoke test (queue render / inline edit / random color / color swatch)
 node tests/test-popup-smoke.js
 ```
 
@@ -278,11 +275,10 @@ The side panel and shortcuts need a recent Chrome / Edge (114+). `chrome://` sys
 ## 🗺 Roadmap
 
 - [x] Extension + bookmarklet (cross-browser, no-install option)
-- [x] Queue, per-site scope, daily stats, encrypted backup
+- [x] Queue, per-site scope, encrypted backup
 - [x] **Edge Add-ons publish guide** — same codebase, near-zero changes; [steps](./docs/edge-publish.md) & [privacy policy](./docs/privacy-policy.md) ready (actual publish needs your Microsoft account)
 - [ ] **Safari support** — [conversion guide](./docs/safari-port.md) (needs macOS + Xcode; core highlight logic reusable)
 - [ ] Cloud-synced keyword library / team collaboration (commercial candidate; [validation plan](./docs/commercial-validation.md))
-- [ ] Visual stats report export (premium candidate)
 
 Issues and feature requests are welcome; see [CONTRIBUTING.md](./CONTRIBUTING.md).
 

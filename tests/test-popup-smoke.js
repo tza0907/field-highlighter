@@ -52,9 +52,9 @@ function makeEl(tag) {
 const byId = {};
 [
   'typeInput', 'kwInput', 'addBtn', 'masterSwitch', 'siteFilter', 'siteOnly',
-  'queueList', 'fieldList', 'queue', 'status', 'backupPwd', 'file', 'jsonFile',
+  'colorInput', 'queueList', 'fieldList', 'queue', 'status', 'backupPwd', 'file', 'jsonFile',
   'scan', 'apply', 'clear', 'download', 'import', 'backup', 'restore',
-  'extract', 'export', 'clearCap', 'statsBox', 'exportStats', 'clearStats',
+  'extract', 'export', 'clearCap', 'randomColor',
 ].forEach((id) => {
   byId[id] = makeEl('input');
   byId[id].id = id;
@@ -95,9 +95,6 @@ const store = {
     { id: 'c', type: '福利类', keywords: ['住房补贴', '餐补', '交通补贴'], site: '', color: '#fb8c00' },
   ],
   captured: [{ key: '劳动法', value: '35' }],
-  stats: {
-    '2026-08-09': { applies: 3, fields: 2, texts: 5, hits: { 劳动法: 4, 驻外: 3 } },
-  },
   mode: 'both',
   matchMode: 'fuzzy',
   enabled: true,
@@ -154,12 +151,18 @@ setTimeout(() => {
   const pass = q.children.length === 3 && byId.queue.children.length === 1;
   console.log(pass ? 'PASS: 存储的字段已显示' : 'FAIL: 存储的字段没有显示');
 
-  // --- 每日统计渲染（提前计算，供后续断言复用）---
-  const sb = byId.statsBox;
-  console.log('--- 每日统计渲染 ---');
-  sb.children.forEach((row, i) => console.log(`  行${i + 1}:`, row.textContent));
-  const statsPass = sb.children.length === 1 && sb.children[0].textContent.includes('2026-08-09');
-  console.log(statsPass ? 'PASS: 每日统计已显示' : 'FAIL: 每日统计未显示');
+  // --- 随机颜色按钮：点击 #randomColor 应把 colorInput 设为合法 hex ---
+  const rc = byId.randomColor;
+  let randPass = false;
+  const beforeColor = byId.colorInput.value;
+  if (rc && rc._listeners && rc._listeners.click) {
+    rc._listeners.click.forEach((cb) => cb({ target: rc }));
+    const after = byId.colorInput.value;
+    randPass = typeof after === 'string' && /^#[0-9a-fA-F]{6}$/.test(after) && after !== beforeColor;
+  }
+  console.log('--- 随机颜色按钮 ---');
+  console.log('点击前:', beforeColor, '| 点击后:', byId.colorInput.value);
+  console.log(randPass ? 'PASS: 随机颜色按钮已生成合法随机色' : 'FAIL: 随机颜色按钮未生效');
 
   // --- 多关键词渲染：福利类应展开 3 个关键词 chip ---
   const welfareRow = q.children.find((row) => row.textContent.includes('福利类'));
@@ -206,14 +209,14 @@ setTimeout(() => {
       console.log('--- 单关键词删除 ---');
       console.log('删除后 keywords:', JSON.stringify(rec && rec.keywords));
       console.log(delPass ? 'PASS: 单关键词删除生效' : 'FAIL: 单关键词删除未生效');
-      runEditTest(pass, multiPass, delPass, colorPass, colorChangePass, statsPass);
+      runEditTest(pass, multiPass, delPass, colorPass, colorChangePass, randPass);
     }, 120);
   } else {
     console.log('FAIL: 未找到单关键词删除按钮');
-    runEditTest(pass, multiPass, false, colorPass, colorChangePass, statsPass);
+    runEditTest(pass, multiPass, false, colorPass, colorChangePass, false);
   }
 
-  function runEditTest(p, m, d, c, c2, s) {
+  function runEditTest(p, m, d, c, c2, r) {
     // --- 行内编辑测试：点第一行的 ✎ → 改类型/关键词/颜色 → ✓ 保存 ---
     const q2 = byId.queueList;
     const row0 = q2.children[0];
@@ -239,7 +242,7 @@ setTimeout(() => {
       console.log('--- 行内编辑（类型+关键词+颜色） ---');
       console.log('  类型:', updated && updated.type, '| 关键词:', updated && JSON.stringify(updated.keywords), '| 颜色:', updated && updated.color);
       console.log(editPass ? 'PASS: 行内修改（类型/关键词/颜色）已写入存储' : 'FAIL: 行内修改未生效');
-      process.exit(p && m && d && c && c2 && editPass && s ? 0 : 1);
+      process.exit(p && m && d && c && c2 && editPass && r ? 0 : 1);
     }, 100);
   }
 }, 200);

@@ -176,6 +176,15 @@ body {
   flex: 0 0 auto;
   padding: 7px 12px;
 }
+/* 添加框里的“随机颜色”按钮 */
+.addrow #randomColor {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  font-size: 16px;
+  line-height: 1;
+}
 
 /* 定义队列列表 */
 .queuelist {
@@ -401,34 +410,6 @@ body {
   font-size: 11px;
   color: #e53935;
   flex: 0 0 auto;
-}
-
-/* 每日统计 */
-.statsbox {
-  max-height: 160px;
-  overflow-y: auto;
-  border: 1px solid #eee;
-  border-radius: 8px;
-  padding: 6px 8px;
-  margin-bottom: 8px;
-}
-.sitem {
-  padding: 4px 0;
-  border-bottom: 1px dashed #f0f0f0;
-}
-.sitem:last-child {
-  border-bottom: none;
-}
-.shead {
-  font-size: 12px;
-  font-weight: 600;
-  color: #333;
-}
-.sdetail {
-  font-size: 11px;
-  color: #e53935;
-  margin-top: 2px;
-  word-break: break-all;
 }
 
 .status {
