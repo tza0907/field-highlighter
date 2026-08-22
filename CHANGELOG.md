@@ -2,6 +2,14 @@
 
 所有重要变更记录在此文件。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.6.0] - 2026-08-22
+
+> 支线 `feature/popup-perf`：修复点击插件图标弹出面板时卡顿的问题。
+
+### 修复
+- **面板打开卡顿**：队列列表里每行原本都创建一个原生 `<input type="color">` 取色器控件，队列一多（几十条）打开面板就要同步实例化几十条原生控件，首屏渲染被卡住。现改为只渲染轻量色块 `<span>`，**点色块才临时弹出取色器**，打开面板不再卡；改色能力完全保留（点色块 / 行内编辑 ✎ 均可改色、随机）。
+- 冒烟测试升级：mock 增加 `style`/`dataset`/`parentNode`/`insertBefore`/`removeChild` 支持；颜色用例改为验证「轻量色块渲染 + 点色块改色写入存储」（全部 PASS）。
+
 ## [1.5.0] - 2026-08-21
 
 > 支线 `feature/no-stats-random-color`：移除每日统计功能，并给颜色功能增加「随机颜色」按钮。

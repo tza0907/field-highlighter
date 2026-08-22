@@ -251,19 +251,35 @@ function renderQueueList() {
       div.className = 'qdef';
       const left = document.createElement('span');
       left.className = 'qdef-text';
-      const sw = document.createElement('input');
-      sw.type = 'color';
+      // 轻量色块：仅渲染一个 <span>，避免每条队列都实例化原生取色器（打开面板卡顿的根源）。
+      // 点色块才临时创建一个 input[type=color] 并打开取色器，用完自动还原。
+      const sw = document.createElement('span');
       sw.className = 'qcolor';
-      sw.value = normalizeColor(item.color);
-      sw.title = '队列颜色（标红时该队列用此颜色标识）';
-      sw.addEventListener('input', () => {
-        const c = sw.value;
-        loadQueue((arr) => {
-          const it = arr.find((x) => x.id === item.id);
-          if (!it) return;
-          it.color = c;
-          saveQueue(arr, () => syncApply());
+      const col0 = normalizeColor(item.color);
+      sw.dataset.color = col0;
+      sw.style.background = col0;
+      sw.title = '点击修改队列颜色';
+      sw.addEventListener('click', () => {
+        const ci = document.createElement('input');
+        ci.type = 'color';
+        ci.className = 'qcolor';
+        ci.value = normalizeColor(item.color);
+        ci.addEventListener('input', () => {
+          const c = ci.value;
+          sw.dataset.color = c;
+          sw.style.background = c;
+          loadQueue((arr) => {
+            const it = arr.find((x) => x.id === item.id);
+            if (!it) return;
+            it.color = c;
+            saveQueue(arr, () => syncApply());
+          });
         });
+        ci.addEventListener('change', () => {
+          if (ci.parentNode) ci.parentNode.removeChild(ci);
+        });
+        if (sw.parentNode) sw.parentNode.insertBefore(ci, sw);
+        ci.click();
       });
       left.appendChild(sw);
       const t = document.createElement('b');

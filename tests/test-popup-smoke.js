@@ -10,14 +10,33 @@ function makeEl(tag) {
     checked: false,
     title: '',
     id: '',
+    style: {},
+    dataset: {},
+    parentNode: null,
     _text: '',
     _listeners: {},
     appendChild(c) {
+      c.parentNode = this;
       this.children.push(c);
       return c;
     },
+    insertBefore(newNode, ref) {
+      newNode.parentNode = this;
+      const i = this.children.indexOf(ref);
+      if (i < 0) this.children.push(newNode);
+      else this.children.splice(i, 0, newNode);
+      return newNode;
+    },
+    removeChild(c) {
+      const i = this.children.indexOf(c);
+      if (i >= 0) this.children.splice(i, 1);
+      return c;
+    },
     append(...cs) {
-      cs.forEach((c) => this.children.push(c));
+      cs.forEach((c) => {
+        c.parentNode = this;
+        this.children.push(c);
+      });
     },
     addEventListener(ev, cb) {
       (this._listeners[ev] = this._listeners[ev] || []).push(cb);
@@ -172,26 +191,28 @@ setTimeout(() => {
   console.log('福利类行文本:', welfareRow && welfareRow.textContent);
   console.log(multiPass ? 'PASS: 一条类型可展开多个关键词' : 'FAIL: 多关键词未展开');
 
-  // --- 自定义颜色：队列应渲染颜色色板，值与存储一致；改色写入存储 ---
+  // --- 自定义颜色：队列应渲染轻量色块（dataset.color 与存储一致）；点色块弹取色器改色写入存储 ---
   let colorPass = false;
   let colorChangePass = false;
   if (welfareRow) {
     const left = welfareRow.children[0];
     const swatch = left.children.find((c) => c.className === 'qcolor');
-    colorPass = !!swatch && swatch.value === '#fb8c00';
-    console.log('--- 自定义颜色 ---');
-    console.log('福利类色板值:', swatch && swatch.value);
-    if (swatch) {
-      swatch.value = '#00aa00';
-      const l = swatch._listeners.input;
-      if (l && l.length) {
-        l[0]({ target: swatch });
+    colorPass = !!swatch && swatch.dataset.color === '#fb8c00';
+    console.log('--- 自定义颜色（轻量色块） ---');
+    console.log('福利类色块颜色:', swatch && swatch.dataset.color);
+    // 模拟点击色块 -> 临时生成 input[type=color] -> 改值 -> input 事件写入存储
+    if (swatch && swatch._listeners && swatch._listeners.click) {
+      swatch._listeners.click.forEach((cb) => cb({ target: swatch }));
+      const ci = left.children.find((c) => c.tagName === 'INPUT' && c.type === 'color');
+      if (ci && ci._listeners && ci._listeners.input) {
+        ci.value = '#00aa00';
+        ci._listeners.input[0]({ target: ci });
         const rec = store.queue.find((x) => x.id === 'c');
         colorChangePass = rec && rec.color === '#00aa00';
       }
     }
-    console.log(colorPass ? 'PASS: 队列渲染颜色色板且值正确' : 'FAIL: 颜色色板渲染异常');
-    console.log(colorChangePass ? 'PASS: 改色已写入存储' : 'FAIL: 改色未写入存储');
+    console.log(colorPass ? 'PASS: 队列渲染颜色色块且值正确' : 'FAIL: 颜色色块渲染异常');
+    console.log(colorChangePass ? 'PASS: 点色块改色已写入存储' : 'FAIL: 改色未写入存储');
   }
 
   // --- 单关键词删除：点福利类第一个 chip 的 × 删除一个关键词 ---
