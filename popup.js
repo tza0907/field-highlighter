@@ -160,6 +160,10 @@ function uid() {
 
 let currentOrigin = '';
 
+// 列表分页：每次只渲染一页，避免上万条队列一次性建 DOM 导致面板打开卡顿
+const PAGE_SIZE = 50;
+let currentPage = 0;
+
 function loadQueue(cb) {
   chrome.storage.local.get(['queue'], (r) => {
     cb(Array.isArray(r.queue) ? r.queue : []);
@@ -244,9 +248,16 @@ function renderQueueList() {
       e.className = 'empty';
       e.textContent = '队列还是空的，先添加一条「类型 + 关键词」。';
       box.appendChild(e);
+      renderPager(0, 0);
       return;
     }
-    shown.forEach((item) => {
+    // 分页：每页只渲染 PAGE_SIZE 条，避免上万条队列一次性建 DOM 卡顿
+    const totalPages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+    if (currentPage >= totalPages) currentPage = totalPages - 1;
+    if (currentPage < 0) currentPage = 0;
+    const start = currentPage * PAGE_SIZE;
+    const pageItems = shown.slice(start, start + PAGE_SIZE);
+    pageItems.forEach((item) => {
       const div = document.createElement('div');
       div.className = 'qdef';
       const left = document.createElement('span');
@@ -360,7 +371,61 @@ function renderQueueList() {
       div.append(left, right);
       box.appendChild(div);
     });
+    renderPager(shown.length, totalPages);
   });
+}
+
+// 渲染底部分页器（独立 #pager 元素，避免影响队列行的子节点计数）
+function renderPager(total, totalPages) {
+  const pager = document.getElementById('pager');
+  if (!pager) return;
+  pager.innerHTML = '';
+  if (total === 0) return;
+
+  const mkBtn = (label, page, disabled) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pbtn';
+    b.textContent = label;
+    b.disabled = !!disabled;
+    if (!disabled) {
+      b.addEventListener('click', () => {
+        currentPage = page;
+        renderQueueList();
+      });
+    }
+    return b;
+  };
+
+  pager.appendChild(mkBtn('« 首页', 0, currentPage <= 0));
+  pager.appendChild(mkBtn('‹ 上一页', currentPage - 1, currentPage <= 0));
+  const info = document.createElement('span');
+  info.className = 'pinfo';
+  info.textContent = `第 ${currentPage + 1} / ${totalPages} 页 · 共 ${total} 条`;
+  pager.appendChild(info);
+  pager.appendChild(mkBtn('下一页 ›', currentPage + 1, currentPage >= totalPages - 1));
+  pager.appendChild(mkBtn('末页 »', totalPages - 1, currentPage >= totalPages - 1));
+
+  // 跳页输入框：上万条时也能快速定位到指定页
+  const jump = document.createElement('input');
+  jump.type = 'number';
+  jump.className = 'pjump';
+  jump.min = '1';
+  jump.max = String(totalPages);
+  jump.value = String(currentPage + 1);
+  jump.title = '跳转到指定页';
+  const go = document.createElement('button');
+  go.type = 'button';
+  go.className = 'pbtn';
+  go.textContent = '跳转';
+  go.addEventListener('click', () => {
+    let p = parseInt(jump.value, 10);
+    if (isNaN(p)) return;
+    p = Math.max(1, Math.min(totalPages, p));
+    currentPage = p - 1;
+    renderQueueList();
+  });
+  pager.append(jump, go);
 }
 
 // 行内编辑类型名：点 ✎ 后当前行变成输入框，✓ 保存、× 取消
@@ -610,8 +675,11 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // 站点筛选显示
-  document.getElementById('siteFilter').addEventListener('change', renderQueueList);
+  // 站点筛选显示（切换筛选时回到第一页）
+  document.getElementById('siteFilter').addEventListener('change', () => {
+    currentPage = 0;
+    renderQueueList();
+  });
 
   // 添加：同一「类型 + 站点」会自动合并为多个关键词
   function addEntry() {
@@ -646,6 +714,8 @@ document.addEventListener('DOMContentLoaded', () => {
       saveQueue(q, () => {
         typeInput.value = '';
         kwInput.value = '';
+        // 新条目追加在队尾，跳到末页让用户看到刚添加的内容
+        currentPage = Math.max(0, Math.ceil(q.length / PAGE_SIZE) - 1);
         renderQueueList();
         setStatus(`已保存：${type || '(未分类)'}：${parts.join('、')}` + (group ? '（已加入该类型）' : ''));
         syncApply();
@@ -764,6 +834,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       });
       saveQueue(q, () => {
+        // 导入的条目追加在队尾，跳到末页让用户看到刚导入的内容
+        currentPage = Math.max(0, Math.ceil(q.length / PAGE_SIZE) - 1);
         renderQueueList();
         setStatus(`已导入 ${imported.length} 组，队列共 ${q.length} 组，已自动刷新标红。`);
         syncApply();
@@ -848,6 +920,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const mmRadio = document.querySelector(`input[name="matchMode"][value="${matchMode}"]`);
       if (mmRadio) mmRadio.checked = true;
       masterSwitch.checked = data.enabled !== false;
+      currentPage = 0;
       renderQueueList();
       renderCaptured();
       await syncApply();

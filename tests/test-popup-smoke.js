@@ -73,7 +73,7 @@ const byId = {};
   'typeInput', 'kwInput', 'addBtn', 'masterSwitch', 'siteFilter', 'siteOnly',
   'colorInput', 'queueList', 'fieldList', 'queue', 'status', 'backupPwd', 'file', 'jsonFile',
   'scan', 'apply', 'clear', 'download', 'import', 'backup', 'restore',
-  'extract', 'export', 'clearCap', 'randomColor',
+  'extract', 'export', 'clearCap', 'randomColor', 'pager',
 ].forEach((id) => {
   byId[id] = makeEl('input');
   byId[id].id = id;
@@ -263,7 +263,53 @@ setTimeout(() => {
       console.log('--- 行内编辑（类型+关键词+颜色） ---');
       console.log('  类型:', updated && updated.type, '| 关键词:', updated && JSON.stringify(updated.keywords), '| 颜色:', updated && updated.color);
       console.log(editPass ? 'PASS: 行内修改（类型/关键词/颜色）已写入存储' : 'FAIL: 行内修改未生效');
-      process.exit(p && m && d && c && c2 && editPass && r ? 0 : 1);
+      runPagerTest(p, m, d, c, c2, r, editPass);
     }, 100);
+  }
+
+  // --- 分页/性能测试：上万条队列只渲染一页，避免面板卡顿 ---
+  function runPagerTest(p, m, d, c, c2, r, editPass) {
+    // 构造 130 条队列（模拟“上万条”的采样），PAGE_SIZE=50 → 3 页
+    store.queue = Array.from({ length: 130 }, (_, i) => ({
+      id: 'p' + i,
+      type: 'T' + i,
+      keywords: ['k' + i],
+      site: '',
+      color: '#e53935',
+    }));
+    // 通过已注册的“站点筛选 change”句柄触发重绘（会重置到第 1 页并重新渲染）
+    if (byId.siteFilter._listeners && byId.siteFilter._listeners.change) {
+      byId.siteFilter._listeners.change.forEach((cb) => cb());
+    }
+
+    const ql = byId.queueList;
+    const pageRows = ql.children.length;
+    const onlyPageOne = pageRows === 50;
+    console.log('--- 列表分页（性能） ---');
+    console.log('队列总数 130，每页应渲染:', 50, '| 实际渲染行数:', pageRows);
+
+    // 分页器信息应显示“第 1 / 3 页 · 共 130 条”
+    const pager = byId.pager;
+    const pinfo = pager.children.find((c) => c.className === 'pinfo');
+    const pagerText = pinfo ? pinfo.textContent : '';
+    const infoPass = /第\s*1\s*\/\s*3\s*页/.test(pagerText) && /共\s*130\s*条/.test(pagerText);
+    console.log('分页器信息:', pagerText);
+
+    // 点“下一页 ›”应切到第 2 页（k50..k99）
+    const nextBtn = pager.children.find((c) => c.textContent === '下一页 ›');
+    let nextPass = false;
+    if (nextBtn) {
+      nextBtn.click();
+      const firstRow = byId.queueList.children[0];
+      nextPass = !!firstRow && firstRow.textContent.includes('k50');
+      console.log('点击“下一页”后首行文本:', firstRow && firstRow.textContent);
+    }
+
+    console.log(onlyPageOne ? 'PASS: 列表只渲染一页（50 行），面板不会因上万条卡顿' : 'FAIL: 列表未分页，全量渲染');
+    console.log(infoPass ? 'PASS: 分页器显示正确的页码与总数' : 'FAIL: 分页器信息异常');
+    console.log(nextPass ? 'PASS: “下一页”可正常翻页' : 'FAIL: 翻页未生效');
+
+    const allPass = p && m && d && c && c2 && editPass && r && onlyPageOne && infoPass && nextPass;
+    process.exit(allPass ? 0 : 1);
   }
 }, 200);
