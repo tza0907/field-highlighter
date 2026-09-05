@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "字段标红助手",
-  "version": "1.2.0",
+  "version": "1.7.1",
   "description": "识别页面中的指定字段（表单字段 / 文本）并标红，用于资料审查、内容审核、合规检查。支持队列管理、按站点配置、增量扫描、备份恢复。纯本机运行，无任何网络请求。",
   "icons": {
     "16": "icons/icon-16.png",
@@ -14,7 +14,7 @@
   },
   "commands": {
     "toggle-highlight": {
-      "suggested_key": { "default": "Ctrl+Shift+H" },
+      "suggested_key": { "default": "Ctrl+Shift+H", "mac": "Command+Shift+H" },
       "description": "切换标红总开关"
     }
   },

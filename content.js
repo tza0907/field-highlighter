@@ -6,7 +6,8 @@
 const MARK_CLASS = 'fh-marked';
 const STYLE_ID = 'fh-style';
 const WRAP_TAG = 'fh-red';
-const HL_NAME = 'fh-text';
+const DEFAULT_COLOR = '#e53935';
+const HL_BASE = 'fh-text';
 const FIELD_SEL =
   'input,textarea,select,' +
   '[contenteditable]:not([contenteditable="false"]),' +
@@ -21,26 +22,130 @@ let applying = false;
 let scheduleTimer = null;
 let incrementalRuns = 0;
 let persistentHL = null;
+let colorGroups = [];
+let hlStyleEl = null;
 
 // ---------- 样式 ----------
 function ensureStyle() {
-  if (document.getElementById(STYLE_ID)) return;
-  const s = document.createElement('style');
-  s.id = STYLE_ID;
-  s.textContent =
-    `.${MARK_CLASS}{` +
-    `outline:2px solid #e53935 !important;` +
-    `background:rgba(229,57,53,0.10) !important;` +
-    `color:#e53935 !important;` +
-    `border-radius:2px;` +
-    `}` +
-    `${WRAP_TAG}.${MARK_CLASS}{display:inline;font-weight:600;padding:0 1px;}` +
-    `::highlight(${HL_NAME}){` +
-    `color:#e53935;` +
-    `background-color:rgba(229,57,53,0.18);` +
-    `text-decoration:underline;` +
-    `}`;
-  (document.head || document.documentElement).appendChild(s);
+  if (!document.getElementById(STYLE_ID)) {
+    const s = document.createElement('style');
+    s.id = STYLE_ID;
+    s.textContent =
+      `.${MARK_CLASS}{` +
+      `outline:2px solid var(--fh-color, ${DEFAULT_COLOR}) !important;` +
+      `background-color:var(--fh-bg, rgba(229,57,53,0.10)) !important;` +
+      `color:var(--fh-color, ${DEFAULT_COLOR}) !important;` +
+      `border-radius:2px;` +
+      `}` +
+      `${WRAP_TAG}.${MARK_CLASS}{display:inline;font-weight:600;padding:0 1px;}`;
+    (document.head || document.documentElement).appendChild(s);
+  }
+  if (!hlStyleEl) {
+    hlStyleEl = document.createElement('style');
+    hlStyleEl.id = 'fh-hl-style';
+    (document.head || document.documentElement).appendChild(hlStyleEl);
+  }
+}
+
+// ---------- 颜色工具 ----------
+function hexToRgba(hex, alpha) {
+  let h = (hex || DEFAULT_COLOR).replace('#', '');
+  if (h.length === 3) h = h.split('').map((c) => c + c).join('');
+  if (h.length !== 6) h = 'e53935';
+  const r = parseInt(h.slice(0, 2), 16);
+  const g = parseInt(h.slice(2, 4), 16);
+  const b = parseInt(h.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+// 将配置归一化为 [{keywords:[], color}]（兼容旧的扁平 keywords 写法）
+function normalizeItems(config) {
+  if (config && Array.isArray(config.items)) {
+    return config.items
+      .map((it) => ({
+        keywords: (Array.isArray(it.keywords) ? it.keywords : parseKeywords(it.keywords || ''))
+          .map((s) => String(s).trim())
+          .filter(Boolean),
+        color: (it && it.color) || DEFAULT_COLOR,
+      }))
+      .filter((it) => it.keywords.length);
+  }
+  if (config && config.keywords) {
+    const kws = parseKeywords(config.keywords);
+    return kws.length ? [{ keywords: kws, color: DEFAULT_COLOR }] : [];
+  }
+  return [];
+}
+
+// 按颜色分组：每个颜色对应一个 Highlight 对象 + 一条 ::highlight 规则
+function setupColorGroups(items, matchMode) {
+  if (window.CSS && CSS.highlights) {
+    colorGroups.forEach((g) => {
+      try {
+        CSS.highlights.delete(g.name);
+      } catch (e) {}
+    });
+  }
+  colorGroups = [];
+  if (hlStyleEl) hlStyleEl.textContent = '';
+  const byColor = new Map();
+  items.forEach((it) => {
+    const color = (it && it.color) || DEFAULT_COLOR;
+    if (!byColor.has(color)) byColor.set(color, []);
+    (it.keywords || []).forEach((kw) => {
+      const s = String(kw).trim();
+      if (s && !byColor.get(color).includes(s)) byColor.get(color).push(s);
+    });
+  });
+  const useHL = window.Highlight && window.CSS && CSS.highlights;
+  let idx = 0;
+  byColor.forEach((kws, color) => {
+    const name = HL_BASE + '-' + idx++;
+    const matchers = buildMatchers(kws, matchMode);
+    matchers.forEach((m) => (m.color = color));
+    const group = { name: name, color: color, matchers: matchers, highlight: null };
+    if (useHL) {
+      try {
+        group.highlight = new Highlight();
+        CSS.highlights.set(name, group.highlight);
+        if (hlStyleEl) {
+          hlStyleEl.textContent +=
+            `::highlight(${name}){color:${color};background-color:${hexToRgba(color, 0.22)};text-decoration:underline;}`;
+        }
+      } catch (e) {}
+    }
+    colorGroups.push(group);
+  });
+  currentMatchers = colorGroups.reduce((acc, g) => acc.concat(g.matchers), []);
+}
+
+function countByKw(matchers, text) {
+  const byKw = {};
+  matchers.forEach((m) => {
+    m.re.lastIndex = 0;
+    let r, c = 0;
+    while ((r = m.re.exec(text))) {
+      c++;
+      if (r[0].length === 0) m.re.lastIndex++;
+    }
+    if (c) byKw[m.kw] = c;
+  });
+  return byKw;
+}
+
+// 带颜色信息的高亮区间（文本高亮按颜色分组落到不同的 Highlight）
+function collectColoredRanges(text, matchers) {
+  const ranges = [];
+  matchers.forEach((m) => {
+    m.re.lastIndex = 0;
+    let r;
+    while ((r = m.re.exec(text))) {
+      ranges.push({ start: r.index, end: r.index + r[0].length, color: m.color || DEFAULT_COLOR });
+      if (r[0].length === 0) m.re.lastIndex++;
+    }
+  });
+  ranges.sort((a, b) => a.start - b.start);
+  return ranges;
 }
 
 // ---------- 匹配器：模糊 / 整词 / 正则 ----------
@@ -62,12 +167,12 @@ function buildMatchers(keywords, matchMode) {
   });
 }
 
-function firstHitKw(texts, matchers) {
+function firstHitMatcher(texts, matchers) {
   for (const m of matchers) {
     for (const t of texts) {
       if (!t) continue;
       m.re.lastIndex = 0;
-      if (m.re.test(t)) return m.kw;
+      if (m.re.test(t)) return m;
     }
   }
   return null;
@@ -217,13 +322,18 @@ function scanFields(matchers, mark, roots) {
         el.getAttribute && el.getAttribute('title'),
         label,
       ].filter(Boolean);
-      const hitKw = firstHitKw(hay, matchers);
-      if (hitKw) {
+      const hitM = firstHitMatcher(hay, matchers);
+      if (hitM) {
+        if (mark && el.style) {
+          const c = hitM.color || DEFAULT_COLOR;
+          el.style.setProperty('--fh-color', c);
+          el.style.setProperty('--fh-bg', hexToRgba(c, 0.12));
+        }
         if (mark && el.classList) el.classList.add(MARK_CLASS);
         matched.push({
           key: label || el.name || el.id || el.placeholder || '(未命名字段)',
           kind: fieldKind(el),
-          keyword: hitKw,
+          keyword: hitM.kw,
           el: el,
         });
       }
@@ -242,7 +352,7 @@ function textNodesIn(root, matchers) {
         const p = node.parentNode;
         if (p && (p.tagName === 'SCRIPT' || p.tagName === 'STYLE' || p.tagName === WRAP_TAG.toUpperCase()))
           return NodeFilter.FILTER_REJECT;
-        const m = firstHitKw([node.nodeValue], matchers);
+        const m = firstHitMatcher([node.nodeValue], matchers);
         return m ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
       },
     });
@@ -252,17 +362,19 @@ function textNodesIn(root, matchers) {
   return arr;
 }
 
-function wrapTextNode(node, ranges) {
+function wrapTextNodeColored(node, ranges) {
   const text = node.nodeValue;
   const frag = document.createDocumentFragment();
   let cursor = 0;
-  ranges.forEach(([s, e]) => {
-    if (s > cursor) frag.appendChild(document.createTextNode(text.slice(cursor, s)));
+  ranges.forEach(({ start, end, color }) => {
+    if (start > cursor) frag.appendChild(document.createTextNode(text.slice(cursor, start)));
     const span = document.createElement(WRAP_TAG);
     span.className = MARK_CLASS;
-    span.textContent = text.slice(s, e);
+    span.style.setProperty('--fh-color', color);
+    span.style.setProperty('--fh-bg', hexToRgba(color, 0.12));
+    span.textContent = text.slice(start, end);
     frag.appendChild(span);
-    cursor = e;
+    cursor = end;
   });
   if (cursor < text.length) frag.appendChild(document.createTextNode(text.slice(cursor)));
   node.parentNode.replaceChild(frag, node);
@@ -270,35 +382,23 @@ function wrapTextNode(node, ranges) {
 
 function highlightTextNode(node, matchers) {
   const text = node.nodeValue;
-  const ranges = mergeIntervals(findRanges(text, matchers));
+  const ranges = collectColoredRanges(text, matchers);
   if (!ranges.length) return { hits: 0, byKw: {} };
-  const byKw = {};
-  matchers.forEach((m) => {
-    m.re.lastIndex = 0;
-    let r;
-    let c = 0;
-    while ((r = m.re.exec(text))) {
-      c++;
-      if (r[0].length === 0) m.re.lastIndex++;
-    }
-    if (c) byKw[m.kw] = c;
-  });
+  const byKw = countByKw(matchers, text);
   const useHL = window.Highlight && window.CSS && CSS.highlights;
   if (useHL) {
-    if (!persistentHL) {
-      persistentHL = new Highlight();
-      CSS.highlights.set(HL_NAME, persistentHL);
-    }
-    ranges.forEach(([s, e]) => {
+    ranges.forEach(({ start, end, color }) => {
+      const g = colorGroups.find((x) => x.color === color);
+      if (!g || !g.highlight) return;
       try {
         const r = new Range();
-        r.setStart(node, s);
-        r.setEnd(node, e);
-        persistentHL.add(r);
+        r.setStart(node, start);
+        r.setEnd(node, end);
+        g.highlight.add(r);
       } catch (err) {}
     });
   } else {
-    wrapTextNode(node, ranges); // 老浏览器回退（“清除”可还原）
+    wrapTextNodeColored(node, ranges); // 老浏览器回退（“清除”可还原）
   }
   return { hits: ranges.length, byKw: byKw };
 }
@@ -328,7 +428,15 @@ function clearMarks() {
     parent.replaceChild(document.createTextNode(span.textContent), span);
     parent.normalize();
   });
-  if (window.CSS && CSS.highlights) CSS.highlights.delete(HL_NAME);
+  if (window.CSS && CSS.highlights) {
+    colorGroups.forEach((g) => {
+      try {
+        CSS.highlights.delete(g.name);
+      } catch (e) {}
+    });
+  }
+  colorGroups = [];
+  if (hlStyleEl) hlStyleEl.textContent = '';
   persistentHL = null;
 }
 
@@ -340,48 +448,18 @@ function sendBadge() {
   } catch (e) {}
 }
 
-// ---------- 每日统计（顶层 frame、去重、节流） ----------
 let lastTextByKw = {};
-let lastStatSig = '';
-let lastStatTime = 0;
-
-function maybeRecordStats() {
-  try {
-    if (window.top !== window) return; // iframe 不重复统计
-    const byKw = {};
-    lastMatchedFields.forEach((f) => {
-      byKw[f.keyword] = (byKw[f.keyword] || 0) + 1;
-    });
-    Object.keys(lastTextByKw).forEach((k) => {
-      byKw[k] = (byKw[k] || 0) + lastTextByKw[k];
-    });
-    const total = lastMatchedFields.length + lastTextHits;
-    if (!total) return;
-    const sig = JSON.stringify(byKw);
-    const now = Date.now();
-    if (sig === lastStatSig) return; // 内容没变（如计时器刷新）不重复记
-    if (now - lastStatTime < 1000) return; // 节流
-    lastStatSig = sig;
-    lastStatTime = now;
-    chrome.runtime.sendMessage({
-      type: 'stat',
-      byKw: byKw,
-      fields: lastMatchedFields.length,
-      texts: lastTextHits,
-    });
-  } catch (e) {}
-}
 
 // ---------- 统一入口 ----------
 function apply(config) {
   currentConfig = {
     enabled: !!(config && config.enabled),
     mode: (config && config.mode) || 'both',
-    keywords: ((config && config.keywords) || []).filter(Boolean),
     matchMode: (config && config.matchMode) || 'fuzzy',
+    items: normalizeItems(config),
   };
-  currentMatchers = buildMatchers(currentConfig.keywords, currentConfig.matchMode);
-  if (!currentConfig.enabled || !currentConfig.keywords.length) {
+  currentMatchers = [];
+  if (!currentConfig.enabled || !currentConfig.items.length) {
     clearMarks();
     lastMatchedFields = [];
     lastTextHits = 0;
@@ -392,6 +470,7 @@ function apply(config) {
   applying = true;
   ensureStyle();
   clearMarks();
+  setupColorGroups(currentConfig.items, currentConfig.matchMode);
   if (currentConfig.mode === 'field' || currentConfig.mode === 'both') {
     lastMatchedFields = scanFields(currentMatchers, true).map((f) => ({
       key: f.key,
@@ -410,7 +489,6 @@ function apply(config) {
     lastTextByKw = {};
   }
   sendBadge();
-  maybeRecordStats();
   setTimeout(() => {
     applying = false;
   }, 0);
@@ -418,7 +496,7 @@ function apply(config) {
 
 // ---------- 增量扫描：只处理新增节点，定期全量重建 ----------
 function incrementalApply(mutations) {
-  if (!currentConfig.enabled || !currentConfig.keywords.length) return;
+  if (!currentConfig.enabled || !currentConfig.items.length) return;
   incrementalRuns++;
   if (incrementalRuns >= 40) {
     incrementalRuns = 0;
@@ -458,7 +536,6 @@ function incrementalApply(mutations) {
     );
   }
   sendBadge();
-  maybeRecordStats();
   setTimeout(() => {
     applying = false;
   }, 0);
@@ -468,7 +545,7 @@ function setupObserver() {
   if (typeof MutationObserver === 'undefined') return;
   const obs = new MutationObserver((mutations) => {
     if (applying) return;
-    if (!currentConfig.enabled || !currentConfig.keywords.length) return;
+    if (!currentConfig.enabled || !currentConfig.items.length) return;
     if (scheduleTimer) return;
     // 关键：有些系统更新内容时只替换文本（characterData），不增删节点，
     // 例如审核页点“同意”后原地换下一条。这类变化直接全量重建，确保新内容被标红。
@@ -532,7 +609,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     apply({
       enabled: msg.enabled,
       mode: msg.mode,
-      keywords: parseKeywords(msg.keywords),
+      items: msg.items,
+      keywords: msg.keywords,
       matchMode: msg.matchMode || 'fuzzy',
     });
     sendResponse({ ok: true, fields: lastMatchedFields });
@@ -556,12 +634,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 });
 
 // ---------- 页面加载：若已开启则自动应用，并启动动态监听 ----------
-chrome.storage.local.get(['enabled', 'keywords', 'mode', 'matchMode'], (r) => {
+chrome.storage.local.get(['enabled', 'applyItems', 'keywords', 'mode', 'matchMode'], (r) => {
   if (r && r.enabled) {
     apply({
       enabled: true,
       mode: r.mode || 'both',
-      keywords: parseKeywords(r.keywords || []),
+      items: r.applyItems || undefined,
+      keywords: r.keywords || [],
       matchMode: r.matchMode || 'fuzzy',
     });
   }

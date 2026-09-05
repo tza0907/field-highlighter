@@ -56,7 +56,7 @@ html = u'''<!DOCTYPE html>
 
       <div class="note">
         说明：队列按网站分别记住（localStorage），下次打开同站点自动恢复；数据不出本机。
-        书签版是精简版；统计、按站点多队列、备份加密等完整功能请使用扩展版。<br />
+        书签版是精简版；按站点多队列、备份加密等完整功能请使用扩展版。<br />
         不能拖拽时，可手动新建书签，把下面这段完整粘贴到“网址”一栏：
       </div>
       <textarea readonly onclick="this.select()">RAW_PLACEHOLDER</textarea>

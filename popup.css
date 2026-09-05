@@ -66,6 +66,45 @@ body {
   background: #fff;
   color: #555;
 }
+/* 搜索行：按关键词 / 类型名实时筛选队列 */
+.searchrow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.kwsearch {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 12px;
+  outline: none;
+  background: #fff;
+}
+.kwsearch:focus {
+  border-color: #e53935;
+}
+.kwsearch::-webkit-search-cancel-button {
+  cursor: pointer;
+}
+.kwclear {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: #fff;
+  color: #999;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+.kwclear:hover {
+  color: #e53935;
+  border-color: #e53935;
+}
 .siteonly {
   display: inline-flex;
   align-items: center;
@@ -127,6 +166,17 @@ body {
   font-size: 12px;
   outline: none;
 }
+/* 编辑态的颜色选择器 */
+.qedit-color {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  padding: 2px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
 .lbl {
   display: block;
   font-size: 12px;
@@ -134,12 +184,12 @@ body {
   margin-bottom: 6px;
 }
 
-/* 添加行：类型 + 关键词 + 按钮 */
+/* 添加行：颜色 + 类型 + 关键词 + 按钮 */
 .addrow {
   display: flex;
   gap: 6px;
 }
-.addrow input {
+.addrow input[type="text"] {
   flex: 1;
   min-width: 0;
   border: 1px solid #ddd;
@@ -148,12 +198,31 @@ body {
   font-size: 13px;
   outline: none;
 }
-.addrow input:focus {
+.addrow input[type="text"]:focus {
   border-color: #e53935;
+}
+.addrow .colorpick {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  padding: 2px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
 }
 .btn.small {
   flex: 0 0 auto;
   padding: 7px 12px;
+}
+/* 添加框里的“随机颜色”按钮 */
+.addrow #randomColor {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  font-size: 16px;
+  line-height: 1;
 }
 
 /* 定义队列列表 */
@@ -179,10 +248,84 @@ body {
 }
 .qdef-text {
   word-break: break-all;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
 }
+/* 定义队列的颜色色块（轻量 <span>，点击才弹原生取色器） */
+.qcolor {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  padding: 0;
+  cursor: pointer;
+  background: #e53935;
+}
+/* 关键词 chip：底色/描边取所属队列颜色的淡色版（由 JS 内联写入） */
 .qdef-kw {
-  color: #e53935;
+  display: inline-block;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+  color: #c62828;
   font-weight: 600;
+  font-size: 12px;
+  line-height: 18px;
+  border: 1px solid rgba(229, 57, 53, 0.35);
+  border-radius: 999px;
+  padding: 0 6px;
+}
+/* 搜索命中：加一圈高亮描边，并把匹配片段用 <mark> 标黄 */
+.qdef-kw.hit {
+  box-shadow: 0 0 0 2px rgba(255, 193, 7, 0.45);
+}
+.qdef-kw mark {
+  background: #ffe082;
+  color: inherit;
+  padding: 0 1px;
+  border-radius: 2px;
+}
+/* 超出上限时折叠成「+N」，点一下展开全部 */
+.kwmore {
+  border: 1px dashed #ccc;
+  background: #fafafa;
+  color: #888;
+  font-size: 11px;
+  line-height: 18px;
+  border-radius: 999px;
+  padding: 0 6px;
+  cursor: pointer;
+}
+.kwmore:hover {
+  color: #1565c0;
+  border-color: #90caf9;
+  background: #e3f2fd;
+}
+.qdef-kw-empty {
+  color: #bbb;
+  font-weight: 400;
+  font-style: italic;
+  border-style: dashed;
+  border-color: #e0e0e0;
+  background: transparent;
+}
+.qkw-del {
+  border: none;
+  background: none;
+  color: #e53935;
+  font-size: 11px;
+  cursor: pointer;
+  padding: 0 0 0 2px;
+  line-height: 1;
+  opacity: 0.45;
+}
+.qkw-del:hover {
+  opacity: 1;
 }
 .qdel {
   border: none;
@@ -200,6 +343,48 @@ body {
   font-size: 12px;
   color: #aaa;
   padding: 6px 2px;
+}
+
+/* 分页器：上万条队列时也能轻松翻页 / 跳页，且不与队列行混在同一容器 */
+.pager {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #f0f0f0;
+  font-size: 12px;
+  color: #555;
+}
+.pager .pbtn {
+  border: 1px solid #ddd;
+  background: #fff;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 12px;
+  cursor: pointer;
+  color: #333;
+}
+.pager .pbtn:hover:not(:disabled) {
+  border-color: #e53935;
+  color: #e53935;
+}
+.pager .pbtn:disabled {
+  color: #ccc;
+  cursor: not-allowed;
+  background: #fafafa;
+}
+.pager .pinfo {
+  margin: 0 4px;
+  white-space: nowrap;
+}
+.pager .pjump {
+  width: 56px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 2px 4px;
+  font-size: 12px;
 }
 
 .modes {
@@ -334,34 +519,6 @@ body {
   font-size: 11px;
   color: #e53935;
   flex: 0 0 auto;
-}
-
-/* 每日统计 */
-.statsbox {
-  max-height: 160px;
-  overflow-y: auto;
-  border: 1px solid #eee;
-  border-radius: 8px;
-  padding: 6px 8px;
-  margin-bottom: 8px;
-}
-.sitem {
-  padding: 4px 0;
-  border-bottom: 1px dashed #f0f0f0;
-}
-.sitem:last-child {
-  border-bottom: none;
-}
-.shead {
-  font-size: 12px;
-  font-weight: 600;
-  color: #333;
-}
-.sdetail {
-  font-size: 11px;
-  color: #e53935;
-  margin-top: 2px;
-  word-break: break-all;
 }
 
 .status {

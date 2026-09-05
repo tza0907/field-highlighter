@@ -82,7 +82,7 @@
         <li><strong>零 DOM 修改</strong>：表单只加一个 CSS 样式类；文本高亮用浏览器原生 <strong>CSS Custom Highlight API</strong>（纯渲染层），<strong>不影响提交、复制、另存</strong>。</li>
         <li><strong>动态内容</strong>：基于 <code>MutationObserver</code> 增量扫描，页面刷新、点「同意」后换下一条内容都会自动重新标红。</li>
         <li><strong>按站点作用域</strong>：队列可限定「仅当前站点生效」，并支持按站点筛选显示。</li>
-        <li><strong>每日统计</strong>：按天记录标红次数与每个关键词命中次数，可导出 CSV 留档。</li>
+        <li><strong>每个队列自定义颜色</strong>：为每个类型设置专属颜色，标红时按颜色区分不同来源；添加框与行内编辑均带「🎲 随机颜色」按钮。</li>
         <li><strong>备份 / 恢复</strong>：整体导出 / 导入 JSON 配置（队列 + 采集结果 + 匹配设置），可选密码加密（AES-GCM）。换电脑免重导字段。</li>
         <li><strong>总开关 / 快捷键 / 角标</strong>：<code>Ctrl+Shift+H</code> 一键切换；扩展图标显示本页匹配数量。</li>
         <li><strong>书签版（免安装）</strong>：公司电脑装不了扩展时，用一段 <code>javascript:</code> 书签即可，零权限、跨浏览器。</li>
@@ -94,7 +94,7 @@
       <ul>
         <li><strong>无网络请求</strong>：代码里没有任何 <code>fetch</code> / <code>XMLHttpRequest</code> / <code>WebSocket</code> / <code>eval</code>。</li>
         <li><strong>无外部权限</strong>：<code>manifest.json</code> 仅声明 <code>storage</code> / <code>activeTab</code> / <code>sidePanel</code>，<strong>没有 <code>host_permissions</code></strong>，Chrome 会直接拦截任何外联请求。</li>
-        <li><strong>数据不出本机</strong>：所有队列、采集结果、统计都保存在 <code>chrome.storage.local</code>（扩展版）或 <code>localStorage</code>（书签版），上限约 10MB，超限自动裁剪。</li>
+        <li><strong>数据不出本机</strong>：所有队列、采集结果都保存在 <code>chrome.storage.local</code>（扩展版）或 <code>localStorage</code>（书签版），上限约 10MB，超限自动裁剪。</li>
         <li><strong>词库与代码分离</strong>：标注规则是「数据」，存在用户浏览器；工具本身是「通用引擎」，可公开审计。</li>
       </ul>
       <p>详见 <a href="https://github.com/tza0907/field-highlighter/blob/main/SECURITY.md">SECURITY.md</a>。</p>
@@ -129,7 +129,7 @@
       <h2>📁 项目结构</h2>
       <pre><code>chrome-field-highlighter/
 ├── manifest.json            # MV3 扩展清单（仓库根目录即「加载已解压」入口）
-├── background.js            # Service Worker：快捷键、角标计数、每日统计落库
+├── background.js            # Service Worker：快捷键、角标计数
 ├── content.js               # 内容脚本：字段采集、标红、增量扫描
 ├── popup.html / .css / .js  # 弹出面板 / 侧边栏 UI
 ├── icons/                   # 扩展图标（icon-16/48/128.png）
@@ -166,11 +166,10 @@ node tests/test-popup-smoke.js</code></pre>
       <h2>🗺 路线图</h2>
       <ul>
         <li>✅ 扩展版 + 书签版（跨浏览器免安装方案）</li>
-        <li>✅ 队列、按站点作用域、每日统计、备份加密</li>
+        <li>✅ 队列、按站点作用域、备份加密、每个队列自定义颜色</li>
         <li>⬜ <strong>Edge Add-ons 上架</strong>（代码同源，几乎零改动）</li>
         <li>⬜ <strong>Firefox / Safari 适配</strong>（Safari 需 Web Extension 转换）</li>
         <li>⬜ 云同步词库 / 团队协作（商业化高级功能候选）</li>
-        <li>⬜ 统计报表可视化导出（高级功能候选）</li>
       </ul>
     </section>
 
@@ -193,7 +192,7 @@ node tests/test-popup-smoke.js</code></pre>
         <li><strong>Zero DOM mutation</strong>: forms only receive a CSS class; text highlighting uses the native <strong>CSS Custom Highlight API</strong> (render-layer only) — does <strong>not</strong> affect submit, copy, or save.</li>
         <li><strong>Dynamic content</strong>: incremental scanning via <code>MutationObserver</code>; page refresh or clicking "Approve" to load the next item re-highlights automatically.</li>
         <li><strong>Per-site scope</strong>: queue can be limited to "current site only", with site filtering in the panel.</li>
-        <li><strong>Daily stats</strong>: records highlight counts and per-keyword hits per day; exportable to CSV.</li>
+        <li><strong>Per-queue custom color</strong>: give each type its own color; the add box and inline editor both have a "🎲 random color" button.</li>
         <li><strong>Backup / restore</strong>: export/import the whole JSON config (queue + captured results + match settings), optional password encryption (AES-GCM). Move to another PC without re-importing fields.</li>
         <li><strong>Master switch / shortcut / badge</strong>: <code>Ctrl+Shift+H</code> toggles in one key; the toolbar icon shows the match count on the current page.</li>
         <li><strong>Bookmarklet (no install)</strong>: when the managed PC can't install extensions, a <code>javascript:</code> bookmark works with zero permissions, cross-browser.</li>
@@ -205,7 +204,7 @@ node tests/test-popup-smoke.js</code></pre>
       <ul>
         <li><strong>No network requests</strong>: no <code>fetch</code> / <code>XMLHttpRequest</code> / <code>WebSocket</code> / <code>eval</code> anywhere in the code.</li>
         <li><strong>No external permissions</strong>: <code>manifest.json</code> only declares <code>storage</code> / <code>activeTab</code> / <code>sidePanel</code>, with <strong>no <code>host_permissions</code></strong>, so Chrome blocks any outbound request.</li>
-        <li><strong>Data stays on your machine</strong>: all queues, captured results, and stats are kept in <code>chrome.storage.local</code> (extension) or <code>localStorage</code> (bookmarklet), ~10 MB cap with auto-trim.</li>
+        <li><strong>Data stays on your machine</strong>: all queues, captured results are kept in <code>chrome.storage.local</code> (extension) or <code>localStorage</code> (bookmarklet), ~10 MB cap with auto-trim.</li>
         <li><strong>Keyword library separated from code</strong>: rules are "data" stored in the user's browser; the tool itself is a generic, auditable engine.</li>
       </ul>
       <p>See <a href="https://github.com/tza0907/field-highlighter/blob/main/SECURITY.md">SECURITY.md</a>.</p>
@@ -240,7 +239,7 @@ node tests/test-popup-smoke.js</code></pre>
       <h2>📁 Project structure</h2>
       <pre><code>chrome-field-highlighter/
 ├── manifest.json            # MV3 extension manifest (repo root = "Load unpacked" entry)
-├── background.js            # Service Worker: shortcut, badge count, daily stats
+├── background.js            # Service Worker: shortcut, badge count
 ├── content.js               # Content script: field collection, highlight, incremental scan
 ├── popup.html / .css / .js  # Popup / side-panel UI
 ├── icons/                   # Extension icons (icon-16/48/128.png)
@@ -277,11 +276,10 @@ node tests/test-popup-smoke.js</code></pre>
       <h2>🗺 Roadmap</h2>
       <ul>
         <li>✅ Extension + bookmarklet (cross-browser, no-install option)</li>
-        <li>✅ Queue, per-site scope, daily stats, encrypted backup</li>
+        <li>✅ Queue, per-site scope, encrypted backup, per-queue custom color</li>
         <li>⬜ <strong>Edge Add-ons publish</strong> (same codebase, near-zero changes)</li>
         <li>⬜ <strong>Firefox / Safari support</strong> (Safari needs Web Extension conversion)</li>
         <li>⬜ Cloud-synced keyword library / team collaboration (commercial candidate)</li>
-        <li>⬜ Visual stats report export (premium candidate)</li>
       </ul>
     </section>
 
