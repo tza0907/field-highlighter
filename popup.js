@@ -164,6 +164,28 @@ let currentOrigin = '';
 const PAGE_SIZE = 50;
 let currentPage = 0;
 
+// 关键词显示：一条队列默认最多展示 KW_COLLAPSE_LIMIT 个关键词，
+// 超出折叠成「+N」按钮，点一下才展开，避免几十个关键词把面板撑爆。
+const KW_COLLAPSE_LIMIT = 6;
+const expandedRows = new Set();
+
+// 取队列项的关键词数组（兼容旧的单值 keyword 字段）
+function getKeywords(item) {
+  return Array.isArray(item.keywords)
+    ? item.keywords
+    : item.keyword != null
+    ? [String(item.keyword)]
+    : [];
+}
+
+// #rrggbb -> rgba(r,g,b,a)，用于关键词 chip 的淡底色（与队列颜色呼应）
+function hexToRgba(hex, a) {
+  const h = normalizeColor(hex).replace('#', '');
+  const s = h.length === 3 ? h.split('').map((c) => c + c).join('') : h.slice(0, 6);
+  const n = parseInt(s, 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}
+
 function loadQueue(cb) {
   chrome.storage.local.get(['queue'], (r) => {
     cb(Array.isArray(r.queue) ? r.queue : []);
@@ -237,18 +259,87 @@ function csvToQueue(text) {
 
 // 当前站点生效的队列项（带颜色）由 queueItems 提供；flatKeywords 可展开为关键词列表。
 
+// 单个关键词 chip：
+// - 命中搜索时给 chip 加 .hit，并把匹配片段用 <mark> 高亮
+// - 底色/描边取队列颜色的淡色版，视觉上与标红颜色对应
+// - 删除按“关键词内容”定位（而不是下标），搜索态下也不会删错
+function makeKwChip(item, kwText) {
+  const k = document.createElement('span');
+  k.className = 'qdef-kw';
+  k.title = String(kwText);
+  const raw = String(kwText);
+  const needle = item._kw ? String(item._kw).toLowerCase() : '';
+  const idx = needle ? raw.toLowerCase().indexOf(needle) : -1;
+  const col = normalizeColor(item.color);
+  k.style.background = hexToRgba(col, 0.1);
+  k.style.borderColor = hexToRgba(col, 0.45);
+  if (idx >= 0) {
+    k.className += ' hit';
+    if (idx > 0) k.appendChild(document.createTextNode(raw.slice(0, idx)));
+    const m = document.createElement('mark');
+    m.textContent = raw.slice(idx, idx + needle.length);
+    k.appendChild(m);
+    if (idx + needle.length < raw.length) {
+      k.appendChild(document.createTextNode(raw.slice(idx + needle.length)));
+    }
+  } else {
+    k.appendChild(document.createTextNode(raw));
+  }
+  const kx = document.createElement('button');
+  kx.type = 'button';
+  kx.className = 'qkw-del';
+  kx.textContent = '×';
+  kx.title = '删除该关键词';
+  kx.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    loadQueue((arr) =>
+      saveQueue(
+        arr.map((x) => {
+          if (x.id !== item.id) return x;
+          const cur = getKeywords(x).slice();
+          const at = cur.indexOf(kwText);
+          if (at >= 0) cur.splice(at, 1);
+          return Object.assign({}, x, { keywords: cur });
+        }),
+        () => {
+          renderQueueList();
+          syncApply();
+        }
+      )
+    );
+  });
+  k.appendChild(kx);
+  return k;
+}
+
 function renderQueueList() {
   const filter = (document.getElementById('siteFilter') || {}).value || 'all';
+  const kwEl = document.getElementById('kwSearch');
+  const kw = String((kwEl && kwEl.value) || '').trim().toLowerCase();
   loadQueue((q) => {
     const box = document.getElementById('queueList');
     box.innerHTML = '';
-    const shown = filter === 'current' ? q.filter((x) => !x.site || x.site === currentOrigin) : q;
+    let shown = filter === 'current' ? q.filter((x) => !x.site || x.site === currentOrigin) : q;
+    // 搜索：命中类型名或关键词；命中关键词时只展示命中的那几个并高亮匹配片段
+    if (kw) {
+      shown = shown
+        .map((item) => {
+          const kws = getKeywords(item);
+          const hitKws = kws.filter((k) => String(k).toLowerCase().includes(kw));
+          const typeHit = String(item.type || '').toLowerCase().includes(kw);
+          if (!hitKws.length && !typeHit) return null;
+          return Object.assign({}, item, { _kw: kw, _hitKws: hitKws.length ? hitKws : kws });
+        })
+        .filter(Boolean);
+    }
     if (!shown.length) {
       const e = document.createElement('div');
       e.className = 'empty';
-      e.textContent = '队列还是空的，先添加一条「类型 + 关键词」。';
+      e.textContent = kw
+        ? `没有匹配「${String((kwEl && kwEl.value) || '').trim()}」的关键词或类型。`
+        : '队列还是空的，先添加一条「类型 + 关键词」。';
       box.appendChild(e);
-      renderPager(0, 0);
+      renderPager(0, 0, !!kw);
       return;
     }
     // 分页：每页只渲染 PAGE_SIZE 条，避免上万条队列一次性建 DOM 卡顿
@@ -296,49 +387,43 @@ function renderQueueList() {
       const t = document.createElement('b');
       t.textContent = item.type || '(未分类)';
       left.append(t, document.createTextNode('：'));
-      const kws = Array.isArray(item.keywords)
-        ? item.keywords
-        : item.keyword != null
-        ? [String(item.keyword)]
-        : [];
+      const allKws = getKeywords(item);
+      // 搜索状态下只展示命中的关键词，其余不占面板空间
+      const kws = item._hitKws || allKws;
       if (!kws.length) {
         const none = document.createElement('span');
         none.className = 'qdef-kw qdef-kw-empty';
         none.textContent = '(无关键词)';
         left.appendChild(none);
       } else {
-        kws.forEach((kw, idx) => {
-          const k = document.createElement('span');
-          k.className = 'qdef-kw';
-          k.textContent = kw;
-          const kx = document.createElement('button');
-          kx.className = 'qkw-del';
-          kx.textContent = '×';
-          kx.title = '删除该关键词';
-          kx.addEventListener('click', (ev) => {
+        const expanded = expandedRows.has(item.id);
+        const visible = expanded || kws.length <= KW_COLLAPSE_LIMIT ? kws : kws.slice(0, KW_COLLAPSE_LIMIT);
+        visible.forEach((kwText) => left.appendChild(makeKwChip(item, kwText)));
+        if (kws.length > visible.length) {
+          const more = document.createElement('button');
+          more.type = 'button';
+          more.className = 'kwmore';
+          more.textContent = `+${kws.length - visible.length}`;
+          more.title = `展开剩余 ${kws.length - visible.length} 个关键词`;
+          more.addEventListener('click', (ev) => {
             ev.stopPropagation();
-            loadQueue((arr) =>
-              saveQueue(
-                arr.map((x) => {
-                  if (x.id !== item.id) return x;
-                  const cur = Array.isArray(x.keywords)
-                    ? x.keywords.slice()
-                    : x.keyword != null
-                    ? [String(x.keyword)]
-                    : [];
-                  cur.splice(idx, 1);
-                  return Object.assign({}, x, { keywords: cur });
-                }),
-                () => {
-                  renderQueueList();
-                  syncApply();
-                }
-              )
-            );
+            expandedRows.add(item.id);
+            renderQueueList();
           });
-          k.appendChild(kx);
-          left.appendChild(k);
-        });
+          left.appendChild(more);
+        } else if (expanded && kws.length > KW_COLLAPSE_LIMIT) {
+          const less = document.createElement('button');
+          less.type = 'button';
+          less.className = 'kwmore';
+          less.textContent = '收起';
+          less.title = '折叠关键词';
+          less.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            expandedRows.delete(item.id);
+            renderQueueList();
+          });
+          left.appendChild(less);
+        }
       }
       if (item.site) {
         const st = document.createElement('span');
@@ -371,12 +456,12 @@ function renderQueueList() {
       div.append(left, right);
       box.appendChild(div);
     });
-    renderPager(shown.length, totalPages);
+    renderPager(shown.length, totalPages, !!kw);
   });
 }
 
 // 渲染底部分页器（独立 #pager 元素，避免影响队列行的子节点计数）
-function renderPager(total, totalPages) {
+function renderPager(total, totalPages, filtered) {
   const pager = document.getElementById('pager');
   if (!pager) return;
   pager.innerHTML = '';
@@ -401,7 +486,7 @@ function renderPager(total, totalPages) {
   pager.appendChild(mkBtn('‹ 上一页', currentPage - 1, currentPage <= 0));
   const info = document.createElement('span');
   info.className = 'pinfo';
-  info.textContent = `第 ${currentPage + 1} / ${totalPages} 页 · 共 ${total} 条`;
+  info.textContent = `第 ${currentPage + 1} / ${totalPages} 页 · 共 ${total} 条${filtered ? '（已筛选）' : ''}`;
   pager.appendChild(info);
   pager.appendChild(mkBtn('下一页 ›', currentPage + 1, currentPage >= totalPages - 1));
   pager.appendChild(mkBtn('末页 »', totalPages - 1, currentPage >= totalPages - 1));
@@ -674,6 +759,29 @@ document.addEventListener('DOMContentLoaded', () => {
       setStatus(masterSwitch.checked ? '已启用标红。' : '已停用标红（页面标记已清除）。');
     });
   });
+
+  // 搜索关键词 / 类型：输入即筛选（150ms 防抖，上万条也不卡）
+  const kwSearch = document.getElementById('kwSearch');
+  const kwSearchClear = document.getElementById('kwSearchClear');
+  if (kwSearch) {
+    let kwTimer = null;
+    kwSearch.addEventListener('input', () => {
+      if (kwTimer) clearTimeout(kwTimer);
+      kwTimer = setTimeout(() => {
+        currentPage = 0;
+        renderQueueList();
+      }, 150);
+    });
+  }
+  if (kwSearchClear) {
+    kwSearchClear.addEventListener('click', () => {
+      if (kwSearch) kwSearch.value = '';
+      currentPage = 0;
+      expandedRows.clear();
+      renderQueueList();
+      if (kwSearch) kwSearch.focus();
+    });
+  }
 
   // 站点筛选显示（切换筛选时回到第一页）
   document.getElementById('siteFilter').addEventListener('change', () => {

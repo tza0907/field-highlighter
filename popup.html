@@ -11,7 +11,7 @@
       <header class="head">
         <span class="dot"></span>
         <h1>字段标红助手</h1>
-        <label class="switch" title="标红总开关（快捷键 Ctrl+Shift+H）">
+        <label class="switch" title="标红总开关（Windows: Ctrl+Shift+H / Mac: ⌘+Shift+H）">
           <input type="checkbox" id="masterSwitch" />
           <span>启用</span>
         </label>
@@ -24,6 +24,17 @@
           <option value="all">显示：全部站点</option>
           <option value="current">显示：仅当前站点</option>
         </select>
+      </div>
+      <div class="searchrow">
+        <input
+          id="kwSearch"
+          type="search"
+          class="kwsearch"
+          placeholder="搜索关键词或类型…"
+          autocomplete="off"
+          title="输入即筛选：命中类型名或关键词，命中的关键词会高亮"
+        />
+        <button id="kwSearchClear" type="button" class="kwclear" title="清空搜索">×</button>
       </div>
       <div class="addrow">
         <input id="colorInput" type="color" value="#e53935" title="队列颜色（标红时该队列用此颜色）" class="colorpick" />

@@ -74,6 +74,7 @@ const byId = {};
   'colorInput', 'queueList', 'fieldList', 'queue', 'status', 'backupPwd', 'file', 'jsonFile',
   'scan', 'apply', 'clear', 'download', 'import', 'backup', 'restore',
   'extract', 'export', 'clearCap', 'randomColor', 'pager',
+  'kwSearch', 'kwSearchClear',
 ].forEach((id) => {
   byId[id] = makeEl('input');
   byId[id].id = id;
@@ -310,6 +311,90 @@ setTimeout(() => {
     console.log(nextPass ? 'PASS: “下一页”可正常翻页' : 'FAIL: 翻页未生效');
 
     const allPass = p && m && d && c && c2 && editPass && r && onlyPageOne && infoPass && nextPass;
-    process.exit(allPass ? 0 : 1);
+    runSearchTest(allPass, p, m, d, c, c2, r, editPass);
+  }
+
+  // --- 关键词折叠显示 + 搜索过滤高亮 ---
+  function runSearchTest(prev, p, m, d, c, c2, r, editPass) {
+    // s1 放 9 个关键词（超过上限 6）→ 应只渲染 6 个并折叠成「+3」
+    store.queue = [
+      {
+        id: 's1',
+        type: '薪酬类',
+        keywords: ['基本工资', '绩效工资', '年终奖', '加班费', '津贴', '补贴', '股票期权', '五险一金', '商业保险'],
+        site: '',
+        color: '#e53935',
+      },
+      { id: 's2', type: '合规类', keywords: ['劳动法', '竞业限制'], site: '', color: '#1e88e5' },
+    ];
+    byId.kwSearch.value = '';
+    byId.siteFilter._listeners.change.forEach((cb) => cb());
+
+    const row1 = byId.queueList.children[0];
+    const isKwChip = (el) => String(el.className).indexOf('qdef-kw') === 0;
+    const chips1 = row1.children[0].children.filter(isKwChip);
+    const moreBtn = row1.children[0].children.find((c) => c.className === 'kwmore');
+    const collapsePass = chips1.length === 6 && !!moreBtn && moreBtn.textContent === '+3';
+    console.log('--- 关键词折叠显示 ---');
+    console.log('默认渲染 chip 数:', chips1.length, '| 折叠按钮:', moreBtn && moreBtn.textContent);
+    console.log(collapsePass ? 'PASS: 关键词超过 6 个自动折叠为「+N」' : 'FAIL: 关键词未折叠');
+
+    // 点「+3」展开 → 应渲染全部 9 个 chip
+    let expandPass = false;
+    if (moreBtn) {
+      moreBtn.click();
+      const chipsAll = byId.queueList.children[0].children[0].children.filter(isKwChip);
+      expandPass = chipsAll.length === 9;
+      console.log('展开后 chip 数:', chipsAll.length);
+    }
+    console.log(expandPass ? 'PASS: 点「+N」可展开全部关键词' : 'FAIL: 展开未生效');
+
+    // 搜索「保险」：只保留薪酬类，且命中 chip 带 .hit 且内部含 <mark>
+    byId.kwSearch.value = '保险';
+    byId.kwSearch._listeners.input.forEach((cb) => cb({ target: byId.kwSearch }));
+    setTimeout(() => {
+      const rows = byId.queueList.children;
+      const onlyMatch = rows.length === 1 && rows[0].textContent.includes('薪酬类');
+      const hitChip = rows[0] && rows[0].children[0].children.find((c) => String(c.className).indexOf('hit') >= 0);
+      const hasMark = !!hitChip && hitChip.children.some((c) => c.tagName === 'MARK');
+      console.log('--- 搜索关键词 ---');
+      console.log('搜索「保险」命中行数:', rows.length, '| 首行:', rows[0] && rows[0].textContent);
+      console.log('命中 chip:', hitChip && hitChip.textContent, '| 含高亮 mark:', hasMark);
+      const searchPass = onlyMatch;
+      const hitPass = !!hitChip && hasMark;
+      console.log(searchPass ? 'PASS: 搜索只显示命中的队列' : 'FAIL: 搜索过滤未生效');
+      console.log(hitPass ? 'PASS: 命中的关键词已高亮' : 'FAIL: 命中关键词未高亮');
+
+      // 搜索「合规」：按类型名命中
+      byId.kwSearch.value = '合规';
+      byId.kwSearch._listeners.input.forEach((cb) => cb({ target: byId.kwSearch }));
+      setTimeout(() => {
+        const rows2 = byId.queueList.children;
+        const typePass = rows2.length === 1 && rows2[0].textContent.includes('合规类');
+        console.log('搜索「合规」（按类型名）命中行数:', rows2.length);
+        console.log(typePass ? 'PASS: 支持按类型名搜索' : 'FAIL: 类型名搜索未生效');
+
+        // 搜索无结果 → 显示空态提示
+        byId.kwSearch.value = 'zzz不存在';
+        byId.kwSearch._listeners.input.forEach((cb) => cb({ target: byId.kwSearch }));
+        setTimeout(() => {
+          const emptyEl = byId.queueList.children[0];
+          const emptyPass = !!emptyEl && emptyEl.className === 'empty';
+          console.log('无结果提示:', emptyEl && emptyEl.textContent);
+          console.log(emptyPass ? 'PASS: 无匹配时显示空态提示' : 'FAIL: 无匹配空态异常');
+
+          // 点清空按钮 → 恢复全部
+          byId.kwSearchClear._listeners.click.forEach((cb) => cb({}));
+          const restored = byId.queueList.children.length === 2;
+          console.log('清空后行数:', byId.queueList.children.length);
+          console.log(restored ? 'PASS: 清空搜索后恢复全部' : 'FAIL: 清空搜索未恢复');
+
+          const allPass =
+            prev && p && m && d && c && c2 && r && editPass &&
+            collapsePass && expandPass && searchPass && hitPass && typePass && emptyPass && restored;
+          process.exit(allPass ? 0 : 1);
+        }, 220);
+      }, 220);
+    }, 220);
   }
 }, 200);
